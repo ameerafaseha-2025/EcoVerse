@@ -1,5 +1,6 @@
-
+<?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#BFEBAD"
@@ -77,8 +78,9 @@
                     android:layout_marginTop="5dp" />
             </LinearLayout>
 
-            <!-- COLLEGE MAP -->
+            <!-- COMPACT COLLEGE MAP CARD -->
             <LinearLayout
+                android:id="@+id/layoutCollegeMap"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
@@ -86,59 +88,62 @@
                 android:padding="18dp"
                 android:layout_marginBottom="14dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="College Battle Map"
-                    android:textColor="#28572D"
-                    android:textStyle="bold"
-                    android:textSize="18sp" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                <LinearLayout
-                    android:id="@+id/layoutCollegeMap"
-                    android:layout_width="match_parent"
-                    android:layout_height="190dp"
-                    android:orientation="vertical"
-                    android:gravity="center"
-                    android:background="#EDF5E9"
-                    android:layout_marginTop="14dp"
-                    android:padding="16dp">
-
-                    <ImageView
-                        android:layout_width="50dp"
-                        android:layout_height="50dp"
-                        android:src="@android:drawable/ic_dialog_map"
-                        android:contentDescription="Map placeholder" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="UM Residential Colleges"
-                        android:textColor="#28572D"
-                        android:textStyle="bold"
-                        android:textSize="15sp"
+                    <LinearLayout
+                        android:layout_width="58dp"
+                        android:layout_height="58dp"
+                        android:orientation="vertical"
                         android:gravity="center"
-                        android:layout_marginTop="10dp" />
+                        android:background="#EDF5E9"
+                        android:padding="12dp">
 
-                    <TextView
-                        android:layout_width="match_parent"
+                        <ImageView
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:src="@android:drawable/ic_dialog_map"
+                            android:contentDescription="College Map"
+                            app:tint="#456B47" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="Interactive map integration coming later"
-                        android:textColor="#777777"
-                        android:textSize="12sp"
-                        android:gravity="center"
-                        android:layout_marginTop="5dp" />
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Explore College Map"
+                            android:textColor="#28572D"
+                            android:textStyle="bold"
+                            android:textSize="18sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Discover all 13 UM residential colleges and get directions."
+                            android:textColor="#666666"
+                            android:textSize="12sp"
+                            android:layout_marginTop="5dp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <Button
                     android:id="@+id/btnViewCollegeMap"
                     android:layout_width="match_parent"
                     android:layout_height="50dp"
-                    android:text="View College Map"
+                    android:text="View Interactive Map"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF"
                     android:backgroundTint="#87A679"
-                    android:layout_marginTop="14dp" />
+                    android:layout_marginTop="16dp" />
             </LinearLayout>
 
             <!-- LEADERBOARD -->
