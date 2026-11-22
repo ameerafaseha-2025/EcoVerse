@@ -1,0 +1,111 @@
+
+=== activity_college_battle.xml ===
+btnBack
+tvTotalCarbon
+layoutCollegeMap
+btnViewCollegeMap
+tvRank1
+progressRank1
+tvCarbonRank1
+tvRank2
+progressRank2
+tvCarbonRank2
+tvRank3
+progressRank3
+tvCarbonRank3
+btnCreateChallenge
+
+=== activity_college_map.xml ===
+
+=== activity_create_challenge.xml ===
+etChallengeTitle
+etChallengeDescription
+etChallengeTarget
+btnSelectDeadline
+btnSubmitChallenge
+
+=== activity_home.xml ===
+btnBack
+tvEcoPoints
+cardStreak
+tvStreak
+progressStreak
+tvEcoScore
+progressEcoScore
+btnStartScan
+btnCollegeBattle
+tvCarbonSaved
+btnKnowledge
+navHome
+navRanks
+navScan
+navRewards
+navProfile
+
+=== activity_knowledge.xml ===
+btnBack
+tvQuizStatus
+btnStartQuiz
+btnReadSolar
+btnReadWaste
+tvKnowledgeBadge
+tvChallengeAccess
+
+=== activity_main.xml ===
+etEmail
+etPassword
+btnLogin
+
+=== activity_profile.xml ===
+btnBack
+tvProfileName
+tvProfileEmail
+tvProfileLevel
+tvProfilePoints
+tvProfileStreak
+tvPersonalCarbon
+tvCarbonGoal
+progressCarbonGoal
+tvCarbonPercentage
+tvProfileBadges
+tvProfileCollege
+tvProfileCollegeRank
+
+=== activity_ranks.xml ===
+main
+
+=== activity_rewards.xml ===
+btnBack
+tvRewardPoints
+tvRewardStreak
+btnRedeemCafe
+btnRedeemFoodcourt
+tvSprintTitle
+tvSprintTime
+tvSprintDescription
+progressSprint
+tvSprintProgress
+btnJoinSprint
+tvRewardBadges
+
+=== activity_scan.xml ===
+imgPreview
+tvImageStatus
+btnChoosePhoto
+btnScanVerify
+
+=== dialog_scan_error.xml ===
+tvErrorIcon
+tvErrorTitle
+tvErrorSubtitle
+tvErrorMessage
+btnRetryScan
+tvNoPoints
+
+=== dialog_scan_success.xml ===
+tvDetectedMaterial
+tvConfidence
+tvPointsEarned
+tvMultiplier
+tvEcoFact
+btnScanContinue

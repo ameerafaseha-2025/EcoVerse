@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -35,11 +36,10 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
                     android:text="Turn your green actions into rewards!"
                     android:textSize="13sp"
-                    android:textColor="#FFFFFF"
-                    android:layout_marginTop="6dp" />
-
+                    android:textColor="#FFFFFF" />
             </LinearLayout>
 
             <!-- MAIN CONTENT -->
@@ -49,7 +49,7 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <!-- POINTS CARD -->
+                <!-- ECO POINTS -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -69,24 +69,135 @@
                         android:id="@+id/tvRewardPoints"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="850 EP"
-                        android:textSize="30sp"
+                        android:layout_marginTop="5dp"
+                        android:text="0 EP"
+                        android:textSize="32sp"
                         android:textStyle="bold"
-                        android:textColor="#28572D"
-                        android:layout_marginTop="5dp" />
+                        android:textColor="#28572D" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Earn Eco Points by recycling!"
+                        android:textSize="12sp"
+                        android:textColor="#456B47" />
+                </LinearLayout>
+
+                <!-- RECYCLING STREAK -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/eco_card"
+                    android:padding="20dp"
+                    android:layout_marginBottom="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="🔥 Recycling Streak"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="#28572D" />
 
                     <TextView
                         android:id="@+id/tvRewardStreak"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="🔥 3-day streak • Reach 5 days for 1.5× points!"
-                        android:textSize="12sp"
-                        android:textColor="#456B47"
-                        android:layout_marginTop="8dp" />
+                        android:layout_marginTop="10dp"
+                        android:text="🔥 0-day streak"
+                        android:textSize="24sp"
+                        android:textStyle="bold"
+                        android:textColor="#28572D" />
 
+                    <TextView
+                        android:id="@+id/tvStreakMultiplier"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Reach 5 days to unlock 1.5× Eco Points!"
+                        android:textSize="12sp"
+                        android:textColor="#456B47" />
+
+                    <!-- FIVE-DAY MILESTONE -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginTop="18dp"
+                        android:baselineAligned="false">
+
+                        <TextView
+                            android:id="@+id/tvStreakDay1"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="4dp"
+                            android:gravity="center"
+                            android:background="#EDF5E9"
+                            android:text="Day 1"
+                            android:textSize="11sp"
+                            android:textColor="#456B47" />
+
+                        <TextView
+                            android:id="@+id/tvStreakDay2"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="4dp"
+                            android:gravity="center"
+                            android:background="#EDF5E9"
+                            android:text="Day 2"
+                            android:textSize="11sp"
+                            android:textColor="#456B47" />
+
+                        <TextView
+                            android:id="@+id/tvStreakDay3"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="4dp"
+                            android:gravity="center"
+                            android:background="#EDF5E9"
+                            android:text="Day 3"
+                            android:textSize="11sp"
+                            android:textColor="#456B47" />
+
+                        <TextView
+                            android:id="@+id/tvStreakDay4"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="4dp"
+                            android:gravity="center"
+                            android:background="#EDF5E9"
+                            android:text="Day 4"
+                            android:textSize="11sp"
+                            android:textColor="#456B47" />
+
+                        <TextView
+                            android:id="@+id/tvStreakDay5"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:background="#EDF5E9"
+                            android:text="Day 5"
+                            android:textSize="11sp"
+                            android:textColor="#456B47" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Recycle at least once each day to keep your streak going."
+                        android:textSize="12sp"
+                        android:textColor="#777777" />
                 </LinearLayout>
 
-                <!-- REDEEM VOUCHERS -->
+                <!-- VOUCHERS -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -106,13 +217,12 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:layout_marginBottom="15dp"
                         android:text="Sample vouchers for the UM community"
                         android:textSize="12sp"
-                        android:textColor="#777777"
-                        android:layout_marginTop="5dp"
-                        android:layout_marginBottom="15dp" />
+                        android:textColor="#777777" />
 
-                    <!-- VOUCHER 1 -->
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -124,29 +234,28 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
                         android:text="500 Eco Points"
                         android:textSize="13sp"
-                        android:textColor="#666666"
-                        android:layout_marginTop="5dp" />
+                        android:textColor="#666666" />
 
                     <Button
                         android:id="@+id/btnRedeemCafe"
                         android:layout_width="match_parent"
                         android:layout_height="50dp"
+                        android:layout_marginTop="10dp"
                         android:text="Redeem Cafe Voucher"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
-                        android:backgroundTint="#87A679"
-                        android:layout_marginTop="10dp" />
+                        android:backgroundTint="#87A679" />
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="#E2EDE0"
                         android:layout_marginTop="18dp"
-                        android:layout_marginBottom="18dp" />
+                        android:layout_marginBottom="18dp"
+                        android:background="#E2EDE0" />
 
-                    <!-- VOUCHER 2 -->
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -158,24 +267,23 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
                         android:text="1,000 Eco Points"
                         android:textSize="13sp"
-                        android:textColor="#666666"
-                        android:layout_marginTop="5dp" />
+                        android:textColor="#666666" />
 
                     <Button
                         android:id="@+id/btnRedeemFoodcourt"
                         android:layout_width="match_parent"
                         android:layout_height="50dp"
+                        android:layout_marginTop="10dp"
                         android:text="Redeem Foodcourt Voucher"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
-                        android:backgroundTint="#87A679"
-                        android:layout_marginTop="10dp" />
-
+                        android:backgroundTint="#87A679" />
                 </LinearLayout>
 
-                <!-- ECO SPRINT -->
+                <!-- ECO-SPRINT -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -196,59 +304,58 @@
                         android:id="@+id/tvSprintTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
                         android:text="Plastic-Free Campus Sprint"
                         android:textSize="16sp"
                         android:textStyle="bold"
-                        android:textColor="#456B47"
-                        android:layout_marginTop="14dp" />
+                        android:textColor="#456B47" />
 
                     <TextView
                         android:id="@+id/tvSprintTime"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
                         android:text="Time remaining: 2 days 14 hours"
                         android:textSize="13sp"
-                        android:textColor="#B36B22"
-                        android:layout_marginTop="8dp" />
+                        android:textColor="#B36B22" />
 
                     <TextView
                         android:id="@+id/tvSprintDescription"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
                         android:text="Complete 5 plastic recycling actions during this limited-time challenge."
                         android:textSize="13sp"
-                        android:textColor="#666666"
-                        android:layout_marginTop="10dp" />
+                        android:textColor="#666666" />
 
                     <ProgressBar
                         android:id="@+id/progressSprint"
                         style="?android:attr/progressBarStyleHorizontal"
                         android:layout_width="match_parent"
                         android:layout_height="12dp"
+                        android:layout_marginTop="15dp"
                         android:max="5"
                         android:progress="2"
-                        android:progressTint="#87A679"
-                        android:layout_marginTop="15dp" />
+                        android:progressTint="#87A679" />
 
                     <TextView
                         android:id="@+id/tvSprintProgress"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
                         android:text="2 / 5 actions completed"
                         android:textSize="12sp"
-                        android:textColor="#777777"
-                        android:layout_marginTop="6dp" />
+                        android:textColor="#777777" />
 
                     <Button
                         android:id="@+id/btnJoinSprint"
                         android:layout_width="match_parent"
                         android:layout_height="50dp"
+                        android:layout_marginTop="16dp"
                         android:text="Join Eco-Sprint"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
-                        android:backgroundTint="#87A679"
-                        android:layout_marginTop="16dp" />
-
+                        android:backgroundTint="#87A679" />
                 </LinearLayout>
 
                 <!-- BADGES -->
@@ -272,18 +379,15 @@
                         android:id="@+id/tvRewardBadges"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
                         android:text="🌱 Eco Beginner     ♻️ Recycling Hero&#10;🏆 Sprint Champion (Locked)"
                         android:textSize="14sp"
                         android:textColor="#456B47"
-                        android:lineSpacingExtra="10dp"
-                        android:layout_marginTop="14dp" />
-
+                        android:lineSpacingExtra="10dp" />
                 </LinearLayout>
 
             </LinearLayout>
-
         </LinearLayout>
-
     </ScrollView>
 
     <!-- BOTTOM NAVIGATION -->

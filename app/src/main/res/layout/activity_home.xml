@@ -118,13 +118,16 @@
                         android:textColor="#28572D"
                         android:layout_marginTop="8dp" />
 
+
                     <TextView
+                        android:id="@+id/tvStreakMessage"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="2 more days for 1.5× EP!"
+                        android:text="Reach 5 days for 1.5× EP!"
                         android:textSize="11sp"
                         android:textColor="#777777"
                         android:layout_marginTop="5dp" />
+
 
                     <ProgressBar
                         android:id="@+id/progressStreak"
@@ -207,7 +210,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Recycle a plastic bottle and earn +50 EP"
+                    android:text="Recycle a plastic bottle and earn Eco Points"
                     android:textColor="#666666"
                     android:textSize="13sp"
                     android:layout_marginTop="8dp"
