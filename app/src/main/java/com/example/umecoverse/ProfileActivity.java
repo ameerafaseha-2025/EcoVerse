@@ -1,9 +1,7 @@
 
-
 package com.example.umecoverse;
 
 import android.os.Bundle;
-import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ProgressBar;
@@ -17,10 +15,12 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class ProfileActivity extends AppCompatActivity {
@@ -28,11 +28,18 @@ public class ProfileActivity extends AppCompatActivity {
     private FirebaseAuth mAuth;
     private FirebaseFirestore db;
 
-    private TextView tvProfileName, tvProfileEmail;
-    private TextView tvProfileLevel, tvProfilePoints;
-    private TextView tvProfileStreak, tvPersonalCarbon;
-    private TextView tvCarbonGoal, tvCarbonPercentage;
-    private TextView tvProfileBadges, tvProfileCollege;
+    private ListenerRegistration profileListener;
+
+    private TextView tvProfileName;
+    private TextView tvProfileEmail;
+    private TextView tvProfileLevel;
+    private TextView tvProfilePoints;
+    private TextView tvProfileStreak;
+    private TextView tvPersonalCarbon;
+    private TextView tvCarbonGoal;
+    private TextView tvCarbonPercentage;
+    private TextView tvProfileBadges;
+    private TextView tvProfileCollege;
     private TextView tvProfileCollegeRank;
 
     private ProgressBar progressCarbonGoal;
@@ -42,7 +49,6 @@ public class ProfileActivity extends AppCompatActivity {
 
     private String userId;
     private String userName = "UM Student";
-    private boolean isLoadingCollege = false;
 
     private final List<String> collegeList = Arrays.asList(
             "Select Your College",
@@ -64,7 +70,9 @@ public class ProfileActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         setContentView(R.layout.activity_profile);
+
         BottomNavHelper.setup(this);
 
         mAuth = FirebaseAuth.getInstance();
@@ -76,33 +84,40 @@ public class ProfileActivity extends AppCompatActivity {
         tvProfileLevel = findViewById(R.id.tvProfileLevel);
         tvProfilePoints = findViewById(R.id.tvProfilePoints);
         tvProfileStreak = findViewById(R.id.tvProfileStreak);
+
         tvPersonalCarbon = findViewById(R.id.tvPersonalCarbon);
         tvCarbonGoal = findViewById(R.id.tvCarbonGoal);
         tvCarbonPercentage = findViewById(R.id.tvCarbonPercentage);
+
         tvProfileBadges = findViewById(R.id.tvProfileBadges);
         tvProfileCollege = findViewById(R.id.tvProfileCollege);
-        tvProfileCollegeRank = findViewById(R.id.tvProfileCollegeRank);
+        tvProfileCollegeRank =
+                findViewById(R.id.tvProfileCollegeRank);
 
-        progressCarbonGoal = findViewById(R.id.progressCarbonGoal);
+        progressCarbonGoal =
+                findViewById(R.id.progressCarbonGoal);
 
         spinnerCollege = findViewById(R.id.spinnerCollege);
         btnSaveCollege = findViewById(R.id.btnSaveCollege);
 
         setupCollegeSpinner();
 
-        btnSaveCollege.setOnClickListener(v -> saveCollege());
+        btnSaveCollege.setOnClickListener(
+                v -> saveCollege()
+        );
 
         loadUserProfile();
     }
 
-    // Setup college dropdown
+    // Setup residential college dropdown
     private void setupCollegeSpinner() {
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_item,
-                collegeList
-        );
+        ArrayAdapter<String> adapter =
+                new ArrayAdapter<>(
+                        this,
+                        android.R.layout.simple_spinner_item,
+                        collegeList
+                );
 
         adapter.setDropDownViewResource(
                 android.R.layout.simple_spinner_dropdown_item
@@ -111,12 +126,13 @@ public class ProfileActivity extends AppCompatActivity {
         spinnerCollege.setAdapter(adapter);
     }
 
-    // Load user profile from Firestore
+    // Real-time profile sync with Firestore
     private void loadUserProfile() {
 
         FirebaseUser user = mAuth.getCurrentUser();
 
         if (user == null) {
+
             Toast.makeText(
                     this,
                     "Please login first",
@@ -129,39 +145,36 @@ public class ProfileActivity extends AppCompatActivity {
 
         userId = user.getUid();
 
-        db.collection("users")
+        profileListener = db.collection("users")
                 .document(userId)
-                .get()
-                .addOnSuccessListener(document -> {
+                .addSnapshotListener(this, (document, error) -> {
 
-                    if (document.exists()) {
-
-                        displayUserProfile(document);
-
-                        String savedCollege =
-                                document.getString("college");
-
-                        setSelectedCollege(savedCollege);
-
-                    } else {
+                    if (error != null) {
 
                         Toast.makeText(
-                                this,
-                                "User profile not found",
+                                ProfileActivity.this,
+                                "Failed to sync profile: "
+                                        + error.getMessage(),
                                 Toast.LENGTH_SHORT
                         ).show();
+
+                        return;
                     }
-                })
-                .addOnFailureListener(e ->
-                        Toast.makeText(
-                                this,
-                                "Failed to load profile: " + e.getMessage(),
-                                Toast.LENGTH_LONG
-                        ).show()
-                );
+
+                    if (document == null || !document.exists()) {
+                        return;
+                    }
+
+                    displayUserProfile(document);
+
+                    String savedCollege =
+                            document.getString("college");
+
+                    setSelectedCollege(savedCollege);
+                });
     }
 
-    // Display profile information
+    // Display Firestore profile information
     private void displayUserProfile(DocumentSnapshot document) {
 
         String email = document.getString("email");
@@ -175,19 +188,43 @@ public class ProfileActivity extends AppCompatActivity {
         tvProfileName.setText(userName);
 
         tvProfileEmail.setText(
-                email != null ? email : "No email available"
+                email != null
+                        ? email
+                        : "No email available"
         );
 
+        // User level
         tvProfileLevel.setText(
-                "🌱 " + getStringValue(document, "level", "Beginner")
+                "🌱 " + getStringValue(
+                        document,
+                        "level",
+                        "Beginner"
+                )
         );
 
-        long points = getLongValue(document, "ecoPoints", 0);
-        long streak = getLongValue(document, "streak", 0);
+        // Eco Points
+        long points = getLongValue(
+                document,
+                "ecoPoints",
+                0
+        );
 
-        tvProfilePoints.setText(points + " EP");
-        tvProfileStreak.setText("🔥 " + streak + " Days");
+        tvProfilePoints.setText(
+                points + " EP"
+        );
 
+        // STREAK - Shared Firestore field
+        long streak = getLongValue(
+                document,
+                "streak",
+                0
+        );
+
+        tvProfileStreak.setText(
+                "🔥 " + streak + (streak == 1 ? " Day" : " Days")
+        );
+
+        // Personal Carbon Dashboard
         double carbonSaved = getDoubleValue(
                 document,
                 "carbonSaved",
@@ -196,7 +233,7 @@ public class ProfileActivity extends AppCompatActivity {
 
         tvPersonalCarbon.setText(
                 String.format(
-                        java.util.Locale.US,
+                        Locale.US,
                         "%.1f kg CO₂",
                         carbonSaved
                 )
@@ -210,7 +247,11 @@ public class ProfileActivity extends AppCompatActivity {
         );
 
         tvCarbonGoal.setText(
-                "Monthly Goal: " + carbonGoal + " kg CO₂"
+                String.format(
+                        Locale.US,
+                        "Monthly Goal: %.1f kg CO₂",
+                        carbonGoal
+                )
         );
 
         int percentage = carbonGoal > 0
@@ -235,13 +276,16 @@ public class ProfileActivity extends AppCompatActivity {
                 )
         );
 
-        // College
+        // Residential College
         String college = document.getString("college");
 
         tvProfileCollege.setText(
-                college != null ? college : "Not set"
+                college != null && !college.trim().isEmpty()
+                        ? college
+                        : "Not set"
         );
 
+        // College ranking
         tvProfileCollegeRank.setText(
                 "College ranking: " +
                         getStringValue(
@@ -252,10 +296,12 @@ public class ProfileActivity extends AppCompatActivity {
         );
     }
 
-    // Set saved college in dropdown
+    // Set selected residential college
     private void setSelectedCollege(String savedCollege) {
 
-        if (savedCollege == null || savedCollege.trim().isEmpty()) {
+        if (savedCollege == null ||
+                savedCollege.trim().isEmpty()) {
+
             spinnerCollege.setSelection(0);
             return;
         }
@@ -269,15 +315,17 @@ public class ProfileActivity extends AppCompatActivity {
         }
     }
 
-    // Save selected college to Firestore
+    // Save residential college to Firestore
     private void saveCollege() {
 
         if (userId == null) {
+
             Toast.makeText(
                     this,
                     "User not logged in",
                     Toast.LENGTH_SHORT
             ).show();
+
             return;
         }
 
@@ -304,12 +352,15 @@ public class ProfileActivity extends AppCompatActivity {
 
                     tvProfileCollege.setText(selectedCollege);
 
-                    // Update leaderboard record too
+                    // Preserve existing leaderboard update
                     Map<String, Object> leaderboardData =
                             new HashMap<>();
 
                     leaderboardData.put("name", userName);
-                    leaderboardData.put("college", selectedCollege);
+                    leaderboardData.put(
+                            "college",
+                            selectedCollege
+                    );
 
                     db.collection("users")
                             .document(userId)
@@ -370,39 +421,65 @@ public class ProfileActivity extends AppCompatActivity {
 
                     Toast.makeText(
                             ProfileActivity.this,
-                            "Failed to save college: " + e.getMessage(),
+                            "Failed to save college: "
+                                    + e.getMessage(),
                             Toast.LENGTH_LONG
                     ).show();
                 });
     }
 
+    // Safe String value
     private String getStringValue(
             DocumentSnapshot document,
             String field,
             String defaultValue
     ) {
+
         String value = document.getString(field);
-        return value != null ? value : defaultValue;
+
+        return value != null
+                ? value
+                : defaultValue;
     }
 
+    // Safe Long value
     private long getLongValue(
             DocumentSnapshot document,
             String field,
             long defaultValue
     ) {
+
         Long value = document.getLong(field);
-        return value != null ? value : defaultValue;
+
+        return value != null
+                ? value
+                : defaultValue;
     }
 
+    // Safe Double value
     private double getDoubleValue(
             DocumentSnapshot document,
             String field,
             double defaultValue
     ) {
-        Number value = document.get(field) instanceof Number
-                ? (Number) document.get(field)
-                : null;
 
-        return value != null ? value.doubleValue() : defaultValue;
+        Object value = document.get(field);
+
+        if (value instanceof Number) {
+            return ((Number) value).doubleValue();
+        }
+
+        return defaultValue;
+    }
+
+    @Override
+    protected void onDestroy() {
+
+        if (profileListener != null) {
+            profileListener.remove();
+            profileListener = null;
+        }
+
+        super.onDestroy();
     }
 }

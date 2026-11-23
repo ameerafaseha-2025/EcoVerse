@@ -9,6 +9,7 @@ import android.widget.Toast;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -161,6 +162,29 @@ public class MainActivity extends AppCompatActivity {
                         }
                     });
         });
+    }
+
+    private void showChallengeSeederDialog() {
+
+        new AlertDialog.Builder(this)
+                .setTitle("Developer Setup")
+                .setMessage("Upload 19 official Eco Challenges to Firebase? Do this only once.")
+                .setPositiveButton("Upload", (dialog, which) -> {
+                    ChallengeSeeder.uploadChallenges();
+
+                    Toast.makeText(
+                            MainActivity.this,
+                            "Upload requested. Check Firebase and Logcat.",
+                            Toast.LENGTH_LONG
+                    ).show();
+
+                    openHomePage();
+                })
+                .setNegativeButton("Skip", (dialog, which) -> {
+                    openHomePage();
+                })
+                .setCancelable(false)
+                .show();
     }
 
     private void openHomePage() {

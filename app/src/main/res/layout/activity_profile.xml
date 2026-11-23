@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -39,6 +40,7 @@
                     android:textSize="13sp"
                     android:textColor="#FFFFFF"
                     android:layout_marginTop="6dp" />
+
             </LinearLayout>
 
             <!-- CONTENT -->
@@ -94,9 +96,10 @@
                         android:textStyle="bold"
                         android:textSize="14sp"
                         android:layout_marginTop="12dp" />
+
                 </LinearLayout>
 
-                <!-- POINTS AND STREAK -->
+                <!-- ECO POINTS AND STREAK -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -124,11 +127,12 @@
                             android:id="@+id/tvProfilePoints"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="850 EP"
+                            android:text="0 EP"
                             android:textColor="#28572D"
                             android:textStyle="bold"
                             android:textSize="22sp"
                             android:layout_marginTop="8dp" />
+
                     </LinearLayout>
 
                     <!-- CURRENT STREAK -->
@@ -144,7 +148,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Current Streak"
+                            android:text="Streak"
                             android:textColor="#456B47"
                             android:textSize="13sp" />
 
@@ -152,12 +156,14 @@
                             android:id="@+id/tvProfileStreak"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="🔥 3 Days"
+                            android:text="🔥 0 Days"
                             android:textColor="#28572D"
                             android:textStyle="bold"
                             android:textSize="22sp"
                             android:layout_marginTop="8dp" />
+
                     </LinearLayout>
+
                 </LinearLayout>
 
                 <!-- CARBON DASHBOARD -->
@@ -189,7 +195,7 @@
                         android:id="@+id/tvPersonalCarbon"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="12.5 kg CO₂"
+                        android:text="0.0 kg CO₂"
                         android:textColor="#28572D"
                         android:textStyle="bold"
                         android:textSize="28sp"
@@ -210,7 +216,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="12dp"
                         android:max="100"
-                        android:progress="63"
+                        android:progress="0"
                         android:progressTint="#87A679"
                         android:layout_marginTop="10dp" />
 
@@ -218,10 +224,11 @@
                         android:id="@+id/tvCarbonPercentage"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="62.5% of monthly goal"
+                        android:text="0% of monthly goal"
                         android:textColor="#777777"
                         android:textSize="12sp"
                         android:layout_marginTop="7dp" />
+
                 </LinearLayout>
 
                 <!-- BADGES -->
@@ -245,11 +252,12 @@
                         android:id="@+id/tvProfileBadges"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="🌱 Eco Beginner&#10;♻️ Recycling Hero&#10;🏆 Sprint Champion (Locked)"
+                        android:text="No badges earned yet"
                         android:textColor="#456B47"
                         android:textSize="14sp"
                         android:lineSpacingExtra="10dp"
                         android:layout_marginTop="14dp" />
+
                 </LinearLayout>
 
                 <!-- RESIDENTIAL COLLEGE -->
@@ -304,6 +312,7 @@
                         android:textColor="#777777"
                         android:textSize="13sp"
                         android:layout_marginTop="12dp" />
+
                 </LinearLayout>
 
             </LinearLayout>

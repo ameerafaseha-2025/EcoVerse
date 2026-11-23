@@ -3,16 +3,14 @@ package com.example.umecoverse;
 
 import android.content.Intent;
 import android.os.Bundle;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 
@@ -37,7 +35,9 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         setContentView(R.layout.activity_home);
+
         BottomNavHelper.setup(this);
 
         auth = FirebaseAuth.getInstance();
@@ -56,22 +56,52 @@ public class HomeActivity extends AppCompatActivity {
 
         // Open Rewards when streak card is tapped
         findViewById(R.id.cardStreak).setOnClickListener(v ->
-                startActivity(new Intent(this, RewardsActivity.class))
+                startActivity(
+                        new Intent(
+                                HomeActivity.this,
+                                RewardsActivity.class
+                        )
+                )
         );
 
         // Start Eco Scan
         findViewById(R.id.btnStartScan).setOnClickListener(v ->
-                startActivity(new Intent(this, ScanActivity.class))
+                startActivity(
+                        new Intent(
+                                HomeActivity.this,
+                                ScanActivity.class
+                        )
+                )
+        );
+
+        // Start Daily Eco Challenge
+        findViewById(R.id.btnDailyChallenge).setOnClickListener(v ->
+                startActivity(
+                        new Intent(
+                                HomeActivity.this,
+                                DailyChallengeActivity.class
+                        )
+                )
         );
 
         // College Battle
         findViewById(R.id.btnCollegeBattle).setOnClickListener(v ->
-                startActivity(new Intent(this, CollegeBattleActivity.class))
+                startActivity(
+                        new Intent(
+                                HomeActivity.this,
+                                CollegeBattleActivity.class
+                        )
+                )
         );
 
         // Knowledge Hub
         findViewById(R.id.btnKnowledge).setOnClickListener(v ->
-                startActivity(new Intent(this, KnowledgeActivity.class))
+                startActivity(
+                        new Intent(
+                                HomeActivity.this,
+                                KnowledgeActivity.class
+                        )
+                )
         );
     }
 
@@ -83,28 +113,40 @@ public class HomeActivity extends AppCompatActivity {
 
     private void loadUserData() {
 
-        if (auth.getCurrentUser() == null) {
-            Toast.makeText(this,
+        FirebaseUser currentUser = auth.getCurrentUser();
+
+        if (currentUser == null) {
+
+            Toast.makeText(
+                    this,
                     "Please log in first.",
-                    Toast.LENGTH_SHORT).show();
+                    Toast.LENGTH_SHORT
+            ).show();
+
             return;
         }
 
+        // Remove previous listener to avoid duplicates
         if (userListener != null) {
             userListener.remove();
             userListener = null;
         }
 
-        String userId = auth.getCurrentUser().getUid();
+        String userId = currentUser.getUid();
 
+        // Listen to the SAME Firestore user document
         userListener = db.collection("users")
                 .document(userId)
-                .addSnapshotListener((document, error) -> {
+                .addSnapshotListener(this, (document, error) -> {
 
                     if (error != null) {
-                        Toast.makeText(this,
+
+                        Toast.makeText(
+                                HomeActivity.this,
                                 "Failed to sync: " + error.getMessage(),
-                                Toast.LENGTH_SHORT).show();
+                                Toast.LENGTH_SHORT
+                        ).show();
+
                         return;
                     }
 
@@ -114,49 +156,44 @@ public class HomeActivity extends AppCompatActivity {
 
                     // ECO POINTS
                     Long points = document.getLong("ecoPoints");
+
                     int ecoPoints = points != null
-                            ? points.intValue() : 0;
+                            ? points.intValue()
+                            : 0;
 
                     tvEcoPoints.setText(ecoPoints + " EP");
 
+                    // STREAK - SAME VALUE AS PROFILE
+                    Long streakValue = document.getLong("streak");
 
-                    // RECYCLING STREAK
-                    Long streak = document.getLong("streak");
-                    int currentStreak = streak != null
-                            ? streak.intValue() : 0;
+                    int currentStreak = streakValue != null
+                            ? Math.max(0, streakValue.intValue())
+                            : 0;
 
-                    String lastScanDate =
-                            document.getString("lastScanDate");
-
-                    LocalDate today = LocalDate.now(
-                            ZoneId.of("Asia/Kuala_Lumpur")
+                    // Display streak from Firestore directly
+                    tvStreak.setText(
+                            currentStreak +
+                                    (currentStreak == 1
+                                            ? " Day"
+                                            : " Days")
                     );
 
-                    if (lastScanDate == null || lastScanDate.isEmpty()) {
-                        currentStreak = 0;
-                    } else {
-                        try {
-                            LocalDate lastScan = LocalDate.parse(lastScanDate);
-
-                            if (lastScan.isBefore(today.minusDays(1))) {
-                                currentStreak = 0;
-                            }
-                        } catch (Exception e) {
-                            currentStreak = 0;
-                        }
-                    }
-
-                    tvStreak.setText(currentStreak + " Days");
+                    // Streak progress towards 5-day milestone
+                    progressStreak.setMax(5);
 
                     progressStreak.setProgress(
                             Math.min(currentStreak, 5)
                     );
 
+                    // Streak message
                     if (currentStreak >= 5) {
+
                         tvStreakMessage.setText(
                                 "1.5× EP milestone unlocked!"
                         );
+
                     } else {
+
                         int remainingDays = 5 - currentStreak;
 
                         tvStreakMessage.setText(
@@ -167,21 +204,27 @@ public class HomeActivity extends AppCompatActivity {
                         );
                     }
 
-
-
                     // ECO SCORE
                     Long score = document.getLong("ecoScore");
-                    int ecoScore = score != null
-                            ? score.intValue() : 0;
 
-                    tvEcoScore.setText(ecoScore + "/100");
+                    int ecoScore = score != null
+                            ? score.intValue()
+                            : 0;
+
+                    tvEcoScore.setText(
+                            ecoScore + "/100"
+                    );
 
                     progressEcoScore.setProgress(
-                            Math.max(0, Math.min(ecoScore, 100))
+                            Math.max(
+                                    0,
+                                    Math.min(ecoScore, 100)
+                            )
                     );
 
                     // CARBON SAVED
-                    Object carbonValue = document.get("carbonSaved");
+                    Object carbonValue =
+                            document.get("carbonSaved");
 
                     double carbonSaved = 0;
 
@@ -202,11 +245,12 @@ public class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
-        super.onStop();
 
         if (userListener != null) {
             userListener.remove();
             userListener = null;
         }
+
+        super.onStop();
     }
 }
