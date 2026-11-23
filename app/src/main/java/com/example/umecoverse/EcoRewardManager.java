@@ -1,4 +1,3 @@
-
 package com.example.umecoverse;
 
 import com.google.firebase.firestore.DocumentReference;
@@ -8,7 +7,9 @@ import com.google.android.gms.tasks.Task;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class EcoRewardManager {
@@ -52,18 +53,37 @@ public class EcoRewardManager {
         }
     }
 
-    public Task<RewardResult> awardSuccessfulScan() {
+    public Task<RewardResult> awardSuccessfulScan(String imageHash) {
 
         LocalDate today = LocalDate.now(ZoneId.of(TIME_ZONE));
         String todayString = today.toString();
 
         return db.runTransaction(transaction -> {
 
+            // 1. Read user profile
             DocumentSnapshot document = transaction.get(userRef);
 
             if (!document.exists()) {
                 throw new IllegalStateException("User profile not found.");
             }
+
+            // 2. Check if this exact photo fingerprint was already scanned before
+            List<String> scannedHashes = new ArrayList<>();
+            Object existingHashes = document.get("scannedHashes");
+            if (existingHashes instanceof List<?>) {
+                for (Object item : (List<?>) existingHashes) {
+                    if (item instanceof String) {
+                        scannedHashes.add((String) item);
+                    }
+                }
+            }
+
+            if (scannedHashes.contains(imageHash)) {
+                throw new IllegalStateException("DUPLICATE_IMAGE");
+            }
+
+            // Add the new photo fingerprint to the user's list
+            scannedHashes.add(imageHash);
 
             Long pointsValue = document.getLong("ecoPoints");
             Long streakValue = document.getLong("streak");
@@ -105,12 +125,13 @@ public class EcoRewardManager {
 
             totalPoints += pointsEarned;
 
-            // Update user profile
+            // 3. Update user profile (including scannedHashes)
             transaction.update(
                     userRef,
                     "ecoPoints", totalPoints,
                     "streak", currentStreak,
-                    "lastScanDate", todayString
+                    "lastScanDate", todayString,
+                    "scannedHashes", scannedHashes
             );
 
             // Get user information
@@ -132,7 +153,7 @@ public class EcoRewardManager {
             leaderboardData.put("college", college);
             leaderboardData.put("ecoPoints", totalPoints);
 
-            // Update leaderboard
+            // 4. Update leaderboard
             transaction.set(leaderboardRef, leaderboardData);
 
             return new RewardResult(
@@ -145,4 +166,3 @@ public class EcoRewardManager {
         });
     }
 }
-

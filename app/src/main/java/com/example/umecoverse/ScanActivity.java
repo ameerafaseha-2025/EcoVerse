@@ -1,4 +1,3 @@
-
 package com.example.umecoverse;
 
 import android.app.Dialog;
@@ -20,6 +19,7 @@ import com.google.firebase.auth.FirebaseAuth;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.MessageDigest;
 import java.util.Locale;
 
 public class ScanActivity extends AppCompatActivity {
@@ -184,6 +184,33 @@ public class ScanActivity extends AppCompatActivity {
         }
     }
 
+    // Generate SHA-256 digital fingerprint of the selected image
+    private String computeImageHash(Uri uri) {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return null;
+
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int bytesRead;
+
+            while ((bytesRead = in.read(buffer)) != -1) {
+                digest.update(buffer, 0, bytesRead);
+            }
+
+            byte[] hashBytes = digest.digest();
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hashBytes) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) hexString.append('0');
+                hexString.append(hex);
+            }
+            return hexString.toString();
+
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     // ---------- POINTS & FIRESTORE ----------
 
     private void calculateScanPoints(String material, float confidence) {
@@ -212,8 +239,20 @@ public class ScanActivity extends AppCompatActivity {
             return;
         }
 
+        // Compute unique image hash before saving to Firestore
+        String imageHash = computeImageHash(selectedImageUri);
+        if (imageHash == null) {
+            Toast.makeText(
+                    this,
+                    "Could not verify image fingerprint.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            finishScanning();
+            return;
+        }
+
         // Award points and update streak through Firestore transaction
-        rewardManager.awardSuccessfulScan()
+        rewardManager.awardSuccessfulScan(imageHash)
                 .addOnSuccessListener(reward -> {
 
                     if (isFinishing() || isDestroyed()) {
@@ -236,13 +275,17 @@ public class ScanActivity extends AppCompatActivity {
                         return;
                     }
 
-                    Toast.makeText(
-                            this,
-                            "Failed to save reward: " + e.getMessage(),
-                            Toast.LENGTH_LONG
-                    ).show();
-
-                    finishScanning();
+                    // Show Duplicate Submission popup if hash already exists
+                    if (e.getMessage() != null && e.getMessage().contains("DUPLICATE_IMAGE")) {
+                        showErrorPopup("duplicate");
+                    } else {
+                        Toast.makeText(
+                                this,
+                                "Failed to save reward: " + e.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show();
+                        finishScanning();
+                    }
                 });
     }
 
