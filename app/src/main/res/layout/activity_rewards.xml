@@ -283,6 +283,47 @@
                         android:backgroundTint="#87A679" />
                 </LinearLayout>
 
+                <!-- MY REDEEMED VOUCHERS -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/eco_card"
+                    android:padding="18dp"
+                    android:layout_marginBottom="14dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="🎟️ My Redeemed Vouchers"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="#28572D" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:layout_marginBottom="12dp"
+                        android:text="Show your voucher at the counter to claim it"
+                        android:textSize="12sp"
+                        android:textColor="#777777" />
+
+                    <TextView
+                        android:id="@+id/tvNoVouchers"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="No vouchers redeemed yet."
+                        android:textSize="13sp"
+                        android:textColor="#666666" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutMyVouchers"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
                 <!-- ECO-SPRINT -->
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -335,7 +376,7 @@
                         android:layout_height="12dp"
                         android:layout_marginTop="15dp"
                         android:max="5"
-                        android:progress="2"
+                        android:progress="0"
                         android:progressTint="#87A679" />
 
                     <TextView
@@ -343,7 +384,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="2 / 5 actions completed"
+                        android:text="0 / 5 actions completed"
                         android:textSize="12sp"
                         android:textColor="#777777" />
 

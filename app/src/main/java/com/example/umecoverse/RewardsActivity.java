@@ -1,9 +1,12 @@
 package com.example.umecoverse;
 
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -37,11 +40,15 @@ public class RewardsActivity extends AppCompatActivity {
     private TextView tvSprintProgress;
     private TextView tvRewardBadges;
 
+    private TextView tvNoVouchers;
+    private LinearLayout layoutMyVouchers;
+
     private Button btnRedeemCafe;
     private Button btnRedeemFoodcourt;
     private Button btnJoinSprint;
 
     private ListenerRegistration userListener;
+    private ListenerRegistration redemptionsListener;
 
     private String userId;
     private boolean isRedeeming = false;
@@ -77,6 +84,10 @@ public class RewardsActivity extends AppCompatActivity {
         progressSprint = findViewById(R.id.progressSprint);
         tvSprintProgress = findViewById(R.id.tvSprintProgress);
         tvRewardBadges = findViewById(R.id.tvRewardBadges);
+
+        // Connect Redeemed Vouchers Views
+        tvNoVouchers = findViewById(R.id.tvNoVouchers);
+        layoutMyVouchers = findViewById(R.id.layoutMyVouchers);
 
         // Connect 5-day streak boxes
         streakDays = new TextView[]{
@@ -125,6 +136,133 @@ public class RewardsActivity extends AppCompatActivity {
                     .setNegativeButton("Cancel", null)
                     .show();
         });
+    }
+
+    // LOAD REDEEMED VOUCHERS FROM FIRESTORE
+    private void loadUserRedemptions() {
+        if (redemptionsListener != null) {
+            redemptionsListener.remove();
+            redemptionsListener = null;
+        }
+
+        redemptionsListener = db.collection("redemptions")
+                .whereEqualTo("userId", userId)
+                .addSnapshotListener(this, (snapshots, error) -> {
+                    if (error != null || snapshots == null) {
+                        return;
+                    }
+
+                    layoutMyVouchers.removeAllViews();
+
+                    if (snapshots.isEmpty()) {
+                        tvNoVouchers.setVisibility(View.VISIBLE);
+                        return;
+                    }
+
+                    tvNoVouchers.setVisibility(View.GONE);
+
+                    for (DocumentSnapshot doc : snapshots.getDocuments()) {
+                        String voucherId = doc.getId();
+                        String voucherName = doc.getString("voucherName");
+                        String status = doc.getString("status");
+
+                        if (voucherName == null) voucherName = "Eco Voucher";
+                        if (status == null) status = "Pending";
+
+                        addVoucherCard(voucherId, voucherName, status);
+                    }
+                });
+    }
+
+    // BUILD EACH REDEEMED VOUCHER ROW DYNAMICALLY
+    private void addVoucherCard(String voucherId, String voucherName, String status) {
+        LinearLayout itemBox = new LinearLayout(this);
+        itemBox.setOrientation(LinearLayout.VERTICAL);
+        itemBox.setBackgroundColor(Color.parseColor("#EDF5E9"));
+        itemBox.setPadding(36, 28, 36, 28);
+
+        LinearLayout.LayoutParams boxParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        boxParams.setMargins(0, 0, 0, 24);
+        itemBox.setLayoutParams(boxParams);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText("🎫 " + voucherName);
+        tvTitle.setTextSize(15f);
+        tvTitle.setTypeface(null, Typeface.BOLD);
+        tvTitle.setTextColor(Color.parseColor("#28572D"));
+        itemBox.addView(tvTitle);
+
+        TextView tvStatus = new TextView(this);
+        tvStatus.setTextSize(13f);
+        tvStatus.setPadding(0, 8, 0, 16);
+
+        boolean isUsed = "Used".equalsIgnoreCase(status);
+        if (isUsed) {
+            tvStatus.setText("Status: Used ✓");
+            tvStatus.setTextColor(Color.parseColor("#666666"));
+        } else {
+            tvStatus.setText("Status: Pending (Ready to Claim)");
+            tvStatus.setTextColor(Color.parseColor("#B36B22"));
+        }
+        itemBox.addView(tvStatus);
+
+        Button btnClaim = new Button(this);
+        btnClaim.setAllCaps(false);
+        btnClaim.setTextColor(Color.WHITE);
+
+        if (isUsed) {
+            btnClaim.setText("Voucher Claimed");
+            btnClaim.setEnabled(false);
+            btnClaim.setBackgroundTintList(
+                    ColorStateList.valueOf(Color.parseColor("#A5B5A0"))
+            );
+        } else {
+            btnClaim.setText("Claim / Mark as Used");
+            btnClaim.setEnabled(true);
+            btnClaim.setBackgroundTintList(
+                    ColorStateList.valueOf(Color.parseColor("#456B47"))
+            );
+            btnClaim.setOnClickListener(v -> confirmClaimVoucher(voucherId, voucherName));
+        }
+
+        itemBox.addView(btnClaim);
+        layoutMyVouchers.addView(itemBox);
+    }
+
+    // CONFIRMATION BEFORE MARKING VOUCHER AS USED
+    private void confirmClaimVoucher(String voucherId, String voucherName) {
+        new AlertDialog.Builder(this)
+                .setTitle("Claim Voucher")
+                .setMessage(
+                        "Show this screen to the cashier at the counter.\n\n" +
+                                "Mark \"" + voucherName + "\" as Used? This cannot be undone."
+                )
+                .setPositiveButton("Mark as Used", (dialog, which) -> markVoucherAsUsed(voucherId))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    // UPDATE VOUCHER STATUS TO "Used" IN FIRESTORE
+    private void markVoucherAsUsed(String voucherId) {
+        db.collection("redemptions").document(voucherId)
+                .update("status", "Used")
+                .addOnSuccessListener(unused ->
+                        Toast.makeText(
+                                this,
+                                "Voucher marked as Used!",
+                                Toast.LENGTH_SHORT
+                        ).show()
+                )
+                .addOnFailureListener(e ->
+                        Toast.makeText(
+                                this,
+                                "Failed to update voucher: " + e.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show()
+                );
     }
 
     // SAVE ECO-SPRINT PARTICIPATION TO FIRESTORE
@@ -407,7 +545,7 @@ public class RewardsActivity extends AppCompatActivity {
                                     " has been redeemed successfully!\n\n" +
                                     "Remaining Points: " +
                                     remainingPoints +
-                                    " EP\n\nStatus: Pending"
+                                    " EP\n\nCheck 'My Redeemed Vouchers' below to claim it."
                     )
                     .setPositiveButton("OK", null)
                     .show();
@@ -452,8 +590,13 @@ public class RewardsActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
 
-        if (userId != null && userListener == null) {
-            loadUserRewards();
+        if (userId != null) {
+            if (userListener == null) {
+                loadUserRewards();
+            }
+            if (redemptionsListener == null) {
+                loadUserRedemptions();
+            }
         }
     }
 
@@ -463,6 +606,11 @@ public class RewardsActivity extends AppCompatActivity {
         if (userListener != null) {
             userListener.remove();
             userListener = null;
+        }
+
+        if (redemptionsListener != null) {
+            redemptionsListener.remove();
+            redemptionsListener = null;
         }
 
         super.onStop();
