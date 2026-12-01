@@ -1,10 +1,10 @@
-
 package com.example.umecoverse;
 
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -23,6 +23,8 @@ import java.util.Map;
 
 public class RewardsActivity extends AppCompatActivity {
 
+    private static final int SPRINT_GOAL = 5;
+
     private FirebaseAuth auth;
     private FirebaseFirestore db;
 
@@ -30,6 +32,10 @@ public class RewardsActivity extends AppCompatActivity {
     private TextView tvRewardStreak;
     private TextView tvStreakMultiplier;
     private TextView[] streakDays;
+
+    private ProgressBar progressSprint;
+    private TextView tvSprintProgress;
+    private TextView tvRewardBadges;
 
     private Button btnRedeemCafe;
     private Button btnRedeemFoodcourt;
@@ -67,6 +73,11 @@ public class RewardsActivity extends AppCompatActivity {
         tvRewardStreak = findViewById(R.id.tvRewardStreak);
         tvStreakMultiplier = findViewById(R.id.tvStreakMultiplier);
 
+        // Connect Eco-Sprint & Badges Views
+        progressSprint = findViewById(R.id.progressSprint);
+        tvSprintProgress = findViewById(R.id.tvSprintProgress);
+        tvRewardBadges = findViewById(R.id.tvRewardBadges);
+
         // Connect 5-day streak boxes
         streakDays = new TextView[]{
                 findViewById(R.id.tvStreakDay1),
@@ -98,30 +109,51 @@ public class RewardsActivity extends AppCompatActivity {
                 )
         );
 
-        // Eco-Sprint
+        // Eco-Sprint Join Button
         btnJoinSprint.setOnClickListener(v -> {
 
             new AlertDialog.Builder(this)
                     .setTitle("Eco-Sprint")
                     .setMessage(
                             "Join the Plastic-Free Campus Sprint?\n\n" +
-                                    "Complete 5 recycling actions to earn a badge."
+                                    "Complete 5 recycling actions to earn the Sprint Champion badge."
                     )
                     .setPositiveButton(
                             "Join",
-                            (dialog, which) ->
-                                    Toast.makeText(
-                                            this,
-                                            "Eco-Sprint feature will be connected next!",
-                                            Toast.LENGTH_SHORT
-                                    ).show()
+                            (dialog, which) -> joinEcoSprint()
                     )
                     .setNegativeButton("Cancel", null)
                     .show();
         });
     }
 
-    // LOAD ECO POINTS AND STREAK FROM FIRESTORE
+    // SAVE ECO-SPRINT PARTICIPATION TO FIRESTORE
+    private void joinEcoSprint() {
+        btnJoinSprint.setEnabled(false);
+
+        DocumentReference userRef = db.collection("users").document(userId);
+
+        Map<String, Object> sprintData = new HashMap<>();
+        sprintData.put("sprintJoined", true);
+        sprintData.put("sprintProgress", 0);
+
+        userRef.update(sprintData)
+                .addOnSuccessListener(unused -> Toast.makeText(
+                        this,
+                        "Joined Eco-Sprint! Scan recyclable items to progress.",
+                        Toast.LENGTH_SHORT
+                ).show())
+                .addOnFailureListener(e -> {
+                    btnJoinSprint.setEnabled(true);
+                    Toast.makeText(
+                            this,
+                            "Failed to join sprint: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+    }
+
+    // LOAD ECO POINTS, STREAK, AND ECO-SPRINT FROM FIRESTORE
     private void loadUserRewards() {
 
         if (userListener != null) {
@@ -151,40 +183,64 @@ public class RewardsActivity extends AppCompatActivity {
 
                     // ECO POINTS
                     Long points = document.getLong("ecoPoints");
+                    long currentPoints = points != null ? points : 0;
+                    tvRewardPoints.setText(currentPoints + " EP");
 
-                    long currentPoints = points != null
-                            ? points
-                            : 0;
-
-                    tvRewardPoints.setText(
-                            currentPoints + " EP"
-                    );
-
-                    // STREAK - SAME FIRESTORE FIELD AS HOME & PROFILE
+                    // STREAK
                     Long streakValue = document.getLong("streak");
-
                     int currentStreak = streakValue != null
                             ? Math.max(0, streakValue.intValue())
                             : 0;
-
                     updateStreakUI(currentStreak);
+
+                    // ECO-SPRINT PROGRESS
+                    Boolean sprintJoined = document.getBoolean("sprintJoined");
+                    Long sprintProgressVal = document.getLong("sprintProgress");
+                    int currentSprintProgress = sprintProgressVal != null
+                            ? Math.max(0, sprintProgressVal.intValue())
+                            : 0;
+
+                    updateSprintUI(Boolean.TRUE.equals(sprintJoined), currentSprintProgress);
                 }
         );
     }
 
+    // UPDATE ECO-SPRINT BAR, BUTTON, AND BADGE UI
+    private void updateSprintUI(boolean joined, int progress) {
+        int clampedProgress = Math.min(SPRINT_GOAL, Math.max(0, progress));
+        progressSprint.setMax(SPRINT_GOAL);
+
+        if (!joined) {
+            progressSprint.setProgress(0);
+            tvSprintProgress.setText("0 / 5 actions completed (Tap Join to start)");
+            btnJoinSprint.setText("Join Eco-Sprint");
+            btnJoinSprint.setEnabled(true);
+            tvRewardBadges.setText("🌱 Eco Beginner     ♻️ Recycling Hero\n🏆 Sprint Champion (Locked)");
+        } else if (clampedProgress < SPRINT_GOAL) {
+            progressSprint.setProgress(clampedProgress);
+            tvSprintProgress.setText(clampedProgress + " / 5 actions completed");
+            btnJoinSprint.setText("Sprint Joined ✓ (In Progress)");
+            btnJoinSprint.setEnabled(false);
+            tvRewardBadges.setText("🌱 Eco Beginner     ♻️ Recycling Hero\n🏆 Sprint Champion (Locked)");
+        } else {
+            progressSprint.setProgress(SPRINT_GOAL);
+            tvSprintProgress.setText("5 / 5 actions completed — Completed! 🎉");
+            btnJoinSprint.setText("Sprint Completed 🏆");
+            btnJoinSprint.setEnabled(false);
+            tvRewardBadges.setText("🌱 Eco Beginner     ♻️ Recycling Hero\n🏆 Sprint Champion (Unlocked!)");
+        }
+    }
+
     // UPDATE STREAK UI ONLY
-    // DOES NOT MODIFY FIRESTORE DATA
     private void updateStreakUI(int streak) {
 
         int safeStreak = Math.max(0, streak);
 
-        // Display actual streak
         tvRewardStreak.setText(
                 "🔥 " + safeStreak +
                         (safeStreak == 1 ? " Day" : " Days")
         );
 
-        // Display multiplier milestone
         if (safeStreak >= 5) {
 
             tvStreakMultiplier.setText(
@@ -206,7 +262,6 @@ public class RewardsActivity extends AppCompatActivity {
             );
         }
 
-        // Update 5-day milestone boxes
         for (int i = 0; i < streakDays.length; i++) {
 
             TextView day = streakDays[i];
@@ -327,14 +382,12 @@ public class RewardsActivity extends AppCompatActivity {
                     FieldValue.serverTimestamp()
             );
 
-            // Deduct Eco Points
             transaction.update(
                     userRef,
                     "ecoPoints",
                     remainingPoints
             );
 
-            // Save redemption record
             transaction.set(
                     redemptionRef,
                     redemption

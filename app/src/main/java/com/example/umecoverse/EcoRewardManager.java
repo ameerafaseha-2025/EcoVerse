@@ -18,6 +18,7 @@ public class EcoRewardManager {
     private static final int BASE_POINTS = 10;
     private static final int STREAK_REQUIREMENT = 5;
     private static final double STREAK_MULTIPLIER = 1.5;
+    private static final int SPRINT_GOAL = 5;
 
     private final FirebaseFirestore db;
     private final DocumentReference userRef;
@@ -125,14 +126,28 @@ public class EcoRewardManager {
 
             totalPoints += pointsEarned;
 
-            // 3. Update user profile (including scannedHashes)
-            transaction.update(
-                    userRef,
-                    "ecoPoints", totalPoints,
-                    "streak", currentStreak,
-                    "lastScanDate", todayString,
-                    "scannedHashes", scannedHashes
-            );
+            // 3. Check if user joined Eco-Sprint and increment progress
+            Boolean sprintJoined = document.getBoolean("sprintJoined");
+            Long sprintProgressValue = document.getLong("sprintProgress");
+            int sprintProgress = sprintProgressValue != null
+                    ? sprintProgressValue.intValue() : 0;
+
+            if (Boolean.TRUE.equals(sprintJoined) && sprintProgress < SPRINT_GOAL) {
+                sprintProgress++;
+            }
+
+            // 4. Update user profile
+            Map<String, Object> userUpdates = new HashMap<>();
+            userUpdates.put("ecoPoints", totalPoints);
+            userUpdates.put("streak", currentStreak);
+            userUpdates.put("lastScanDate", todayString);
+            userUpdates.put("scannedHashes", scannedHashes);
+
+            if (Boolean.TRUE.equals(sprintJoined)) {
+                userUpdates.put("sprintProgress", sprintProgress);
+            }
+
+            transaction.update(userRef, userUpdates);
 
             // Get user information
             String name = document.getString("name");
@@ -148,12 +163,11 @@ public class EcoRewardManager {
 
             // Prepare leaderboard data
             Map<String, Object> leaderboardData = new HashMap<>();
-
             leaderboardData.put("name", name);
             leaderboardData.put("college", college);
             leaderboardData.put("ecoPoints", totalPoints);
 
-            // 4. Update leaderboard
+            // 5. Update leaderboard
             transaction.set(leaderboardRef, leaderboardData);
 
             return new RewardResult(
