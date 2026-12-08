@@ -126,6 +126,12 @@ public class EcoRewardManager {
 
             totalPoints += pointsEarned;
 
+            // FR1.3 / FR4.3: accumulate carbon saved per successful scan
+            Long carbonValue = document.getLong("carbonSaved");
+            double carbonSaved = carbonValue != null
+                    ? carbonValue.doubleValue() : 0.0;
+            carbonSaved += 0.1;
+
             // 3. Check if user joined Eco-Sprint and increment progress
             Boolean sprintJoined = document.getBoolean("sprintJoined");
             Long sprintProgressValue = document.getLong("sprintProgress");
@@ -136,12 +142,30 @@ public class EcoRewardManager {
                 sprintProgress++;
             }
 
+            // FR3.3: append Sprint Champion badge when the sprint goal is reached
+            List<String> badges = new ArrayList<>();
+            Object existingBadges = document.get("badges");
+            if (existingBadges instanceof List<?>) {
+                for (Object item : (List<?>) existingBadges) {
+                    if (item instanceof String) {
+                        badges.add((String) item);
+                    }
+                }
+            }
+
+            if (Boolean.TRUE.equals(sprintJoined) && sprintProgress >= SPRINT_GOAL
+                    && !badges.contains("Sprint Champion")) {
+                badges.add("Sprint Champion");
+            }
+
             // 4. Update user profile
             Map<String, Object> userUpdates = new HashMap<>();
             userUpdates.put("ecoPoints", totalPoints);
             userUpdates.put("streak", currentStreak);
             userUpdates.put("lastScanDate", todayString);
             userUpdates.put("scannedHashes", scannedHashes);
+            userUpdates.put("carbonSaved", carbonSaved);
+            userUpdates.put("badges", badges);
 
             if (Boolean.TRUE.equals(sprintJoined)) {
                 userUpdates.put("sprintProgress", sprintProgress);

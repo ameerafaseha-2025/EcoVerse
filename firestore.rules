@@ -1,0 +1,163 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // MODULE 1: USER PROFILE
+    match /users/{userId} {
+
+      allow read: if request.auth != null
+                  && request.auth.uid == userId;
+
+      allow create: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.keys().hasOnly([
+                      'email',
+                      'ecoPoints',
+                      'ecoScore',
+                      'level',
+                      'streak',
+                      'carbonSaved',
+                      'createdAt'
+                    ])
+                    && request.resource.data.email == request.auth.token.email
+                    && request.resource.data.ecoPoints == 0
+                    && request.resource.data.ecoScore == 0
+                    && request.resource.data.level == 'Beginner'
+                    && request.resource.data.streak == 0
+                    && request.resource.data.carbonSaved == 0;
+
+      // Update profile, rewards, duplicate hashes, Eco-Sprint progress, badges, and carbon saved
+      allow update: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.diff(resource.data)
+                       .affectedKeys().hasOnly([
+                         'name',
+                         'college',
+                         'ecoPoints',
+                         'streak',
+                         'lastScanDate',
+                         'scannedHashes',
+                         'sprintJoined',
+                         'sprintProgress',
+                         'badges',
+                         'carbonSaved'
+                       ])
+                    && (
+                      !request.resource.data.diff(resource.data)
+                        .affectedKeys().hasAny(['ecoPoints'])
+                      || (
+                        request.resource.data.ecoPoints is int
+                        && request.resource.data.ecoPoints >= 0
+                      )
+                    )
+                    && (
+                      !request.resource.data.diff(resource.data)
+                        .affectedKeys().hasAny(['streak'])
+                      || (
+                        request.resource.data.streak is int
+                        && request.resource.data.streak >= 0
+                      )
+                    )
+                    && (
+                      !request.resource.data.diff(resource.data)
+                        .affectedKeys().hasAny(['lastScanDate'])
+                      || request.resource.data.lastScanDate is string
+                    );
+
+      allow delete: if false;
+    }
+
+
+    // MODULE 2: MATERIAL INFORMATION
+    match /materials/{materialId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+
+    // MODULE 2: SCAN RECORDS
+    match /scan_records/{scanId} {
+      allow read: if request.auth != null
+                  && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+
+    // MODULE 3: VOUCHER REDEMPTIONS
+    match /redemptions/{redemptionId} {
+
+      allow read: if request.auth != null
+                  && resource.data.userId == request.auth.uid;
+
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.keys().hasOnly([
+                      'userId',
+                      'voucherName',
+                      'pointsUsed',
+                      'status',
+                      'redeemedAt'
+                    ])
+                    && request.resource.data.pointsUsed is int
+                    && request.resource.data.pointsUsed > 0
+                    && request.resource.data.status == 'Pending';
+
+      // Allow user to mark their own Pending voucher as Used
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.diff(resource.data)
+                       .affectedKeys().hasOnly(['status'])
+                    && request.resource.data.status == 'Used';
+
+      allow delete: if false;
+    }
+
+
+    // MODULE 4: LEADERBOARD
+    match /leaderboard/{userId} {
+
+      allow read: if request.auth != null;
+
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && request.resource.data.keys().hasOnly([
+                              'name',
+                              'college',
+                              'ecoPoints'
+                            ])
+                            && request.resource.data.name is string
+                            && request.resource.data.college is string
+                            && request.resource.data.ecoPoints is int
+                            && request.resource.data.ecoPoints >= 0;
+
+      allow delete: if false;
+    }
+
+    // MODULE 3: DAILY ECO CHALLENGES
+    match /challenges/{challengeId} {
+      allow read: if request.auth != null
+                  && resource.data.status == 'approved';
+      allow create, update, delete: if false;
+    }
+
+    // DAILY CHALLENGE ROTATION
+    match /daily_challenges/{date} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if false;
+    }
+
+    // USER DAILY CHALLENGE SUBMISSIONS
+    match /challenge_submissions/{submissionId} {
+      allow read: if request.auth != null
+                  && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // DENY EVERYTHING ELSE
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+  }
+}

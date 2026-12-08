@@ -17,6 +17,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -267,13 +268,21 @@ public class ProfileActivity extends AppCompatActivity {
                 percentage + "% of monthly goal"
         );
 
-        // Badges
+        // Badges (stored as an array of badge names)
+        List<String> badges = new ArrayList<>();
+        Object badgesValue = document.get("badges");
+        if (badgesValue instanceof List<?>) {
+            for (Object item : (List<?>) badgesValue) {
+                if (item instanceof String) {
+                    badges.add((String) item);
+                }
+            }
+        }
+
         tvProfileBadges.setText(
-                getStringValue(
-                        document,
-                        "badges",
-                        "No achievements yet"
-                )
+                badges.isEmpty()
+                        ? "No achievements yet"
+                        : String.join(", ", badges)
         );
 
         // Residential College

@@ -8,6 +8,10 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import android.widget.ScrollView;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+
 public class KnowledgeActivity extends AppCompatActivity {
 
     private TextView tvQuizStatus;
@@ -90,20 +94,44 @@ public class KnowledgeActivity extends AppCompatActivity {
             return;
         }
 
-        new AlertDialog.Builder(this)
+        String[] options = answers[questionIndex];
+
+        // setItems renders invisibly on some themes, so use buttons instead
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Question " + (questionIndex + 1) + " of 3")
                 .setMessage(questions[questionIndex])
                 .setCancelable(false)
-                .setItems(answers[questionIndex], (dialog, selected) -> {
+                .setPositiveButton(options[0], null)
+                .setNeutralButton(options[1], null)
+                .setNegativeButton(options[2], null)
+                .create();
 
-                    if (selected == correctAnswers[questionIndex]) {
-                        score++;
-                    }
+        dialog.setOnShowListener(d -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                dialog.dismiss();
+                answerSelected(0);
+            });
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                dialog.dismiss();
+                answerSelected(1);
+            });
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
+                dialog.dismiss();
+                answerSelected(2);
+            });
+        });
 
-                    questionIndex++;
-                    showQuestion();
-                })
-                .show();
+        dialog.show();
+    }
+
+    private void answerSelected(int selected) {
+
+        if (selected == correctAnswers[questionIndex]) {
+            score++;
+        }
+
+        questionIndex++;
+        showQuestion();
     }
 
     private void showResult() {
@@ -123,6 +151,8 @@ public class KnowledgeActivity extends AppCompatActivity {
                     "🔓 High-tier challenges: Quiz requirement met"
             );
 
+            saveBadgeToFirestore();
+
         } else {
             message += "Keep learning! Try again to unlock your badge.";
 
@@ -137,6 +167,22 @@ public class KnowledgeActivity extends AppCompatActivity {
                 })
                 .show();
     }
+    private void saveBadgeToFirestore() {
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            return;
+        }
+
+        String uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
+
+        FirebaseFirestore.getInstance()
+                .collection("users")
+                .document(uid)
+                .update("badges", FieldValue.arrayUnion("Eco Knowledge Beginner"))
+                .addOnFailureListener(e ->
+                        tvKnowledgeBadge.setText(
+                                "🌍 Eco Knowledge Beginner (not saved: " + e.getMessage() + ")"));
+    }
+
     private void showArticle(String title, String content) {
 
         new AlertDialog.Builder(this)

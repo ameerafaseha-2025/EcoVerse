@@ -8,6 +8,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.firebase.auth.FirebaseAuth;
+
 public class ResetPasswordActivity extends AppCompatActivity {
 
     private EditText etResetEmail;
@@ -40,12 +42,22 @@ public class ResetPasswordActivity extends AppCompatActivity {
                 return;
             }
 
-            // Firebase integration will be handled by Deja
-            Toast.makeText(
-                    this,
-                    "Email validated. Password reset integration pending.",
-                    Toast.LENGTH_LONG
-            ).show();
+            FirebaseAuth.getInstance().sendPasswordResetEmail(email)
+                    .addOnCompleteListener(task -> {
+                        if (task.isSuccessful()) {
+                            Toast.makeText(this,
+                                    "Password reset email sent. Check your inbox.",
+                                    Toast.LENGTH_LONG).show();
+                            finish();
+                        } else {
+                            Toast.makeText(this,
+                                    "Failed to send reset email: "
+                                            + (task.getException() != null
+                                                    ? task.getException().getMessage()
+                                                    : "unknown error"),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
         });
     }
 }
