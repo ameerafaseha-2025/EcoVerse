@@ -74,6 +74,15 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
+            // Enforce UM student email (same rule as signup)
+            if (!email.endsWith("@siswa.um.edu.my")) {
+                etEmail.setError(
+                        "Only @siswa.um.edu.my email is allowed"
+                );
+                etEmail.requestFocus();
+                return;
+            }
+
             if (password.isEmpty()) {
                 etPassword.setError("Please enter your password");
                 etPassword.requestFocus();

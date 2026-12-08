@@ -132,6 +132,12 @@ public class ScanActivity extends AppCompatActivity {
         btnScanVerify.setEnabled(false);
 
         try {
+            // FR2.2: reject blurry images before classifying
+            if (WasteClassifier.isBlurry(bitmap)) {
+                showErrorPopup("blurry");
+                return;
+            }
+
             WasteClassifier.Result result = classifier.classify(bitmap);
 
             if (result.confidence < MIN_CONFIDENCE) {

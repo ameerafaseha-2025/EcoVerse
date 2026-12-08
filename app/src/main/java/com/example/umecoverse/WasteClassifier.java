@@ -50,6 +50,47 @@ public class WasteClassifier {
         reader.close();
     }
 
+    // Below this Laplacian variance the image is considered too blurry (FR2.2)
+    private static final double BLUR_THRESHOLD = 100.0;
+
+    // Laplacian variance blur detection on a downscaled grayscale version
+    public static boolean isBlurry(Bitmap bitmap) {
+        int size = 256;
+        Bitmap scaled = Bitmap.createScaledBitmap(bitmap, size, size, true);
+
+        int[] pixels = new int[size * size];
+        scaled.getPixels(pixels, 0, size, 0, 0, size, size);
+
+        double[] gray = new double[size * size];
+        for (int i = 0; i < pixels.length; i++) {
+            int p = pixels[i];
+            int r = (p >> 16) & 0xFF;
+            int g = (p >> 8) & 0xFF;
+            int b = p & 0xFF;
+            gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+        }
+
+        double sum = 0, sumSq = 0;
+        int count = 0;
+
+        for (int y = 1; y < size - 1; y++) {
+            for (int x = 1; x < size - 1; x++) {
+                int i = y * size + x;
+                double lap = 4 * gray[i]
+                        - gray[i - 1]
+                        - gray[i + 1]
+                        - gray[i - size]
+                        - gray[i + size];
+                sum += lap;
+                sumSq += lap * lap;
+                count++;
+            }
+        }
+
+        double mean = sum / count;
+        return (sumSq / count) - (mean * mean) < BLUR_THRESHOLD;
+    }
+
     public Result classify(Bitmap bitmap) {
         Bitmap scaled = Bitmap.createScaledBitmap(bitmap, SIZE, SIZE, true);
         ByteBuffer input = ByteBuffer.allocateDirect(4 * SIZE * SIZE * 3)
