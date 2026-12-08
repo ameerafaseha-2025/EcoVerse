@@ -124,12 +124,17 @@ service cloud.firestore {
                             && request.resource.data.keys().hasOnly([
                               'name',
                               'college',
-                              'ecoPoints'
+                              'ecoPoints',
+                              'carbonSaved'
                             ])
                             && request.resource.data.name is string
                             && request.resource.data.college is string
                             && request.resource.data.ecoPoints is int
-                            && request.resource.data.ecoPoints >= 0;
+                            && request.resource.data.ecoPoints >= 0
+                            && (
+                              !('carbonSaved' in request.resource.data)
+                              || request.resource.data.carbonSaved is number
+                            );
 
       allow delete: if false;
     }

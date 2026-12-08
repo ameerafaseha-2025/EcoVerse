@@ -190,6 +190,7 @@ public class EcoRewardManager {
             leaderboardData.put("name", name);
             leaderboardData.put("college", college);
             leaderboardData.put("ecoPoints", totalPoints);
+            leaderboardData.put("carbonSaved", carbonSaved);
 
             // 5. Update leaderboard
             transaction.set(leaderboardRef, leaderboardData);

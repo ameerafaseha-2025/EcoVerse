@@ -387,6 +387,15 @@ public class ProfileActivity extends AppCompatActivity {
                                         points
                                 );
 
+                                leaderboardData.put(
+                                        "carbonSaved",
+                                        getDoubleValue(
+                                                document,
+                                                "carbonSaved",
+                                                0
+                                        )
+                                );
+
                                 db.collection("leaderboard")
                                         .document(userId)
                                         .set(leaderboardData)
