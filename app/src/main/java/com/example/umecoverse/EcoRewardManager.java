@@ -8,27 +8,54 @@ import com.google.android.gms.tasks.Task;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Date;
 
 public class EcoRewardManager {
 
     private static final String TIME_ZONE = "Asia/Kuala_Lumpur";
-    private static final int BASE_POINTS = 10;
     private static final int STREAK_REQUIREMENT = 5;
     private static final double STREAK_MULTIPLIER = 1.5;
     private static final int SPRINT_GOAL = 5;
 
+    private static final String SPRINT_DOCUMENT_ID =
+            "plastic_free_campus";
+
+    // FR3.1: Different points for different materials
+    private static final Map<String, Integer> MATERIAL_POINTS;
+
+    static {
+        Map<String, Integer> points = new HashMap<>();
+
+        points.put("plastic", 10);
+        points.put("glass", 15);
+        points.put("aluminium", 12);
+        points.put("aluminum", 12);
+        points.put("paper", 8);
+
+        MATERIAL_POINTS = Collections.unmodifiableMap(points);
+    }
+
     private final FirebaseFirestore db;
     private final DocumentReference userRef;
     private final DocumentReference leaderboardRef;
+    private final DocumentReference sprintRef;
 
     public EcoRewardManager(String userId) {
+
         db = FirebaseFirestore.getInstance();
 
         userRef = db.collection("users").document(userId);
-        leaderboardRef = db.collection("leaderboard").document(userId);
+
+        leaderboardRef = db.collection("leaderboard")
+                .document(userId);
+
+        sprintRef = db.collection("sprints")
+                .document(SPRINT_DOCUMENT_ID);
     }
 
     public static class RewardResult {
@@ -54,9 +81,30 @@ public class EcoRewardManager {
         }
     }
 
-    public Task<RewardResult> awardSuccessfulScan(String imageHash) {
+    // FR3.1 + FR3.3
+    public Task<RewardResult> awardSuccessfulScan(
+            String imageHash,
+            String material
+    ) {
 
-        LocalDate today = LocalDate.now(ZoneId.of(TIME_ZONE));
+        // Normalize material name
+        String normalizedMaterial = material == null
+                ? ""
+                : material.trim().toLowerCase(Locale.ROOT);
+
+        // Get base points
+        Integer basePoints = MATERIAL_POINTS.get(normalizedMaterial);
+
+        if (basePoints == null) {
+            throw new IllegalArgumentException(
+                    "Unsupported material: " + material
+            );
+        }
+
+        LocalDate today = LocalDate.now(
+                ZoneId.of(TIME_ZONE)
+        );
+
         String todayString = today.toString();
 
         return db.runTransaction(transaction -> {
@@ -65,14 +113,24 @@ public class EcoRewardManager {
             DocumentSnapshot document = transaction.get(userRef);
 
             if (!document.exists()) {
-                throw new IllegalStateException("User profile not found.");
+                throw new IllegalStateException(
+                        "User profile not found."
+                );
             }
 
-            // 2. Check if this exact photo fingerprint was already scanned before
+            // 2. Read sprint document
+            DocumentSnapshot sprintDocument =
+                    transaction.get(sprintRef);
+
+            // 3. Check duplicate image
             List<String> scannedHashes = new ArrayList<>();
+
             Object existingHashes = document.get("scannedHashes");
+
             if (existingHashes instanceof List<?>) {
+
                 for (Object item : (List<?>) existingHashes) {
+
                     if (item instanceof String) {
                         scannedHashes.add((String) item);
                     }
@@ -83,9 +141,9 @@ public class EcoRewardManager {
                 throw new IllegalStateException("DUPLICATE_IMAGE");
             }
 
-            // Add the new photo fingerprint to the user's list
             scannedHashes.add(imageHash);
 
+            // 4. Get existing points and streak
             Long pointsValue = document.getLong("ecoPoints");
             Long streakValue = document.getLong("streak");
 
@@ -95,10 +153,12 @@ public class EcoRewardManager {
             int currentStreak = streakValue != null
                     ? streakValue.intValue() : 0;
 
-            String lastScanDate = document.getString("lastScanDate");
+            String lastScanDate =
+                    document.getString("lastScanDate");
 
             boolean streakIncreased = false;
 
+            // 5. Calculate streak
             if (lastScanDate == null || lastScanDate.isEmpty()) {
 
                 currentStreak = 1;
@@ -106,7 +166,8 @@ public class EcoRewardManager {
 
             } else if (!lastScanDate.equals(todayString)) {
 
-                LocalDate previousDate = LocalDate.parse(lastScanDate);
+                LocalDate previousDate =
+                        LocalDate.parse(lastScanDate);
 
                 if (previousDate.plusDays(1).equals(today)) {
                     currentStreak++;
@@ -117,49 +178,88 @@ public class EcoRewardManager {
                 streakIncreased = true;
             }
 
+            // 6. Calculate material points
             boolean multiplierApplied =
                     currentStreak >= STREAK_REQUIREMENT;
 
             int pointsEarned = multiplierApplied
-                    ? (int) (BASE_POINTS * STREAK_MULTIPLIER)
-                    : BASE_POINTS;
+                    ? (int) (basePoints * STREAK_MULTIPLIER)
+                    : basePoints;
 
             totalPoints += pointsEarned;
 
-            // FR1.3 / FR4.3: accumulate carbon saved per successful scan
+            // 7. Calculate carbon saved
             Long carbonValue = document.getLong("carbonSaved");
+
             double carbonSaved = carbonValue != null
                     ? carbonValue.doubleValue() : 0.0;
+
             carbonSaved += 0.1;
 
-            // 3. Check if user joined Eco-Sprint and increment progress
-            Boolean sprintJoined = document.getBoolean("sprintJoined");
-            Long sprintProgressValue = document.getLong("sprintProgress");
+            // 8. Check Eco-Sprint deadline
+            Boolean sprintJoined =
+                    document.getBoolean("sprintJoined");
+
+            Long sprintProgressValue =
+                    document.getLong("sprintProgress");
+
             int sprintProgress = sprintProgressValue != null
                     ? sprintProgressValue.intValue() : 0;
 
-            if (Boolean.TRUE.equals(sprintJoined) && sprintProgress < SPRINT_GOAL) {
+            boolean sprintActive = false;
+
+            if (sprintDocument.exists()) {
+
+                Boolean active =
+                        sprintDocument.getBoolean("active");
+
+                Date endDate =
+                        sprintDocument.getDate("endDate");
+
+                sprintActive =
+                        Boolean.TRUE.equals(active)
+                                && endDate != null
+                                && endDate.getTime()
+                                > System.currentTimeMillis();
+            }
+
+            // Only increase progress if sprint is active
+            boolean eligibleForSprint =
+                    Boolean.TRUE.equals(sprintJoined)
+                            && sprintActive;
+
+            if (eligibleForSprint
+                    && sprintProgress < SPRINT_GOAL) {
+
                 sprintProgress++;
             }
 
-            // FR3.3: append Sprint Champion badge when the sprint goal is reached
+            // 9. Update badges
             List<String> badges = new ArrayList<>();
+
             Object existingBadges = document.get("badges");
+
             if (existingBadges instanceof List<?>) {
+
                 for (Object item : (List<?>) existingBadges) {
+
                     if (item instanceof String) {
                         badges.add((String) item);
                     }
                 }
             }
 
-            if (Boolean.TRUE.equals(sprintJoined) && sprintProgress >= SPRINT_GOAL
+            // Award Sprint Champion only during active sprint
+            if (eligibleForSprint
+                    && sprintProgress >= SPRINT_GOAL
                     && !badges.contains("Sprint Champion")) {
+
                 badges.add("Sprint Champion");
             }
 
-            // 4. Update user profile
+            // 10. Update user profile
             Map<String, Object> userUpdates = new HashMap<>();
+
             userUpdates.put("ecoPoints", totalPoints);
             userUpdates.put("streak", currentStreak);
             userUpdates.put("lastScanDate", todayString);
@@ -173,7 +273,7 @@ public class EcoRewardManager {
 
             transaction.update(userRef, userUpdates);
 
-            // Get user information
+            // 11. Get user information
             String name = document.getString("name");
             String college = document.getString("college");
 
@@ -185,14 +285,15 @@ public class EcoRewardManager {
                 college = "Not specified";
             }
 
-            // Prepare leaderboard data
-            Map<String, Object> leaderboardData = new HashMap<>();
+            // 12. Update leaderboard
+            Map<String, Object> leaderboardData =
+                    new HashMap<>();
+
             leaderboardData.put("name", name);
             leaderboardData.put("college", college);
             leaderboardData.put("ecoPoints", totalPoints);
             leaderboardData.put("carbonSaved", carbonSaved);
 
-            // 5. Update leaderboard
             transaction.set(leaderboardRef, leaderboardData);
 
             return new RewardResult(

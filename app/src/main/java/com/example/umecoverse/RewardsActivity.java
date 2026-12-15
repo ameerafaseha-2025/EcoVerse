@@ -1,9 +1,12 @@
+
 package com.example.umecoverse;
 
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -14,6 +17,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -23,6 +27,7 @@ import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public class RewardsActivity extends AppCompatActivity {
 
@@ -39,6 +44,7 @@ public class RewardsActivity extends AppCompatActivity {
     private ProgressBar progressSprint;
     private TextView tvSprintProgress;
     private TextView tvRewardBadges;
+    private TextView tvSprintTime;
 
     private TextView tvNoVouchers;
     private LinearLayout layoutMyVouchers;
@@ -49,9 +55,20 @@ public class RewardsActivity extends AppCompatActivity {
 
     private ListenerRegistration userListener;
     private ListenerRegistration redemptionsListener;
+    private ListenerRegistration sprintListener;
 
     private String userId;
+
     private boolean isRedeeming = false;
+    private boolean sprintActive = false;
+    private boolean sprintDetailsLoaded = false;
+    private boolean currentSprintJoined = false;
+
+    private int currentSprintProgress = 0;
+    private long sprintEndTime = 0;
+
+    private final Handler countdownHandler =
+            new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,6 +86,7 @@ public class RewardsActivity extends AppCompatActivity {
                     "Please log in first",
                     Toast.LENGTH_SHORT
             ).show();
+
             finish();
             return;
         }
@@ -80,16 +98,17 @@ public class RewardsActivity extends AppCompatActivity {
         tvRewardStreak = findViewById(R.id.tvRewardStreak);
         tvStreakMultiplier = findViewById(R.id.tvStreakMultiplier);
 
-        // Connect Eco-Sprint & Badges Views
+        // Eco-Sprint and badges
         progressSprint = findViewById(R.id.progressSprint);
         tvSprintProgress = findViewById(R.id.tvSprintProgress);
         tvRewardBadges = findViewById(R.id.tvRewardBadges);
+        tvSprintTime = findViewById(R.id.tvSprintTime);
 
-        // Connect Redeemed Vouchers Views
+        // Vouchers
         tvNoVouchers = findViewById(R.id.tvNoVouchers);
         layoutMyVouchers = findViewById(R.id.layoutMyVouchers);
 
-        // Connect 5-day streak boxes
+        // Five-day streak boxes
         streakDays = new TextView[]{
                 findViewById(R.id.tvStreakDay1),
                 findViewById(R.id.tvStreakDay2),
@@ -98,30 +117,33 @@ public class RewardsActivity extends AppCompatActivity {
                 findViewById(R.id.tvStreakDay5)
         };
 
-        // Connect Buttons
+        // Buttons
         btnRedeemCafe = findViewById(R.id.btnRedeemCafe);
-        btnRedeemFoodcourt =
-                findViewById(R.id.btnRedeemFoodcourt);
+        btnRedeemFoodcourt = findViewById(R.id.btnRedeemFoodcourt);
         btnJoinSprint = findViewById(R.id.btnJoinSprint);
 
         // Redeem Cafe Voucher
         btnRedeemCafe.setOnClickListener(v ->
-                showRedeemDialog(
-                        "RM5 Cafe Voucher",
-                        500
-                )
+                showRedeemDialog("RM5 Cafe Voucher", 500)
         );
 
         // Redeem Foodcourt Voucher
         btnRedeemFoodcourt.setOnClickListener(v ->
-                showRedeemDialog(
-                        "RM10 Foodcourt Voucher",
-                        1000
-                )
+                showRedeemDialog("RM10 Foodcourt Voucher", 1000)
         );
 
         // Eco-Sprint Join Button
         btnJoinSprint.setOnClickListener(v -> {
+
+            if (!isSprintAvailable()) {
+                Toast.makeText(
+                        this,
+                        "This Eco-Sprint has ended or is unavailable.",
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                return;
+            }
 
             new AlertDialog.Builder(this)
                     .setTitle("Eco-Sprint")
@@ -138,8 +160,109 @@ public class RewardsActivity extends AppCompatActivity {
         });
     }
 
-    // LOAD REDEEMED VOUCHERS FROM FIRESTORE
+    // CHECK WHETHER THE SPRINT IS STILL AVAILABLE
+    private boolean isSprintAvailable() {
+        return sprintDetailsLoaded
+                && sprintActive
+                && sprintEndTime > System.currentTimeMillis();
+    }
+
+    // LOAD SPRINT DETAILS FROM FIRESTORE
+    private void loadSprintDetails() {
+
+        if (sprintListener != null) {
+            sprintListener.remove();
+        }
+
+        sprintListener = db.collection("sprints")
+                .document("plastic_free_campus")
+                .addSnapshotListener(this, (document, error) -> {
+
+                    if (error != null || document == null || !document.exists()) {
+
+                        sprintDetailsLoaded = true;
+                        sprintActive = false;
+                        sprintEndTime = 0;
+
+                        tvSprintTime.setText(
+                                "Sprint information unavailable"
+                        );
+
+                        updateSprintUI(
+                                currentSprintJoined,
+                                currentSprintProgress
+                        );
+
+                        return;
+                    }
+
+                    Boolean active = document.getBoolean("active");
+                    Timestamp endDate = document.getTimestamp("endDate");
+
+                    sprintDetailsLoaded = true;
+
+                    sprintEndTime = endDate != null
+                            ? endDate.toDate().getTime()
+                            : 0;
+
+                    sprintActive = Boolean.TRUE.equals(active)
+                            && sprintEndTime > System.currentTimeMillis();
+
+                    if (sprintActive) {
+                        updateSprintCountdown();
+                    } else {
+                        countdownHandler.removeCallbacksAndMessages(null);
+                        tvSprintTime.setText("Sprint Ended");
+                        updateSprintUI(
+                                currentSprintJoined,
+                                currentSprintProgress
+                        );
+                    }
+                });
+    }
+
+    // UPDATE COUNTDOWN EVERY SECOND
+    private void updateSprintCountdown() {
+
+        countdownHandler.removeCallbacksAndMessages(null);
+
+        if (!isSprintAvailable()) {
+
+            sprintActive = false;
+            tvSprintTime.setText("Sprint Ended");
+
+            updateSprintUI(
+                    currentSprintJoined,
+                    currentSprintProgress
+            );
+
+            return;
+        }
+
+        long remaining = sprintEndTime - System.currentTimeMillis();
+
+        long days = TimeUnit.MILLISECONDS.toDays(remaining);
+        long hours = TimeUnit.MILLISECONDS.toHours(remaining) % 24;
+        long minutes = TimeUnit.MILLISECONDS.toMinutes(remaining) % 60;
+        long seconds = TimeUnit.MILLISECONDS.toSeconds(remaining) % 60;
+
+        tvSprintTime.setText(
+                "Time remaining: " +
+                        days + " days " +
+                        hours + " hours " +
+                        minutes + " minutes " +
+                        seconds + " seconds"
+        );
+
+        countdownHandler.postDelayed(
+                this::updateSprintCountdown,
+                1000
+        );
+    }
+
+    // LOAD REDEEMED VOUCHERS
     private void loadUserRedemptions() {
+
         if (redemptionsListener != null) {
             redemptionsListener.remove();
             redemptionsListener = null;
@@ -148,6 +271,7 @@ public class RewardsActivity extends AppCompatActivity {
         redemptionsListener = db.collection("redemptions")
                 .whereEqualTo("userId", userId)
                 .addSnapshotListener(this, (snapshots, error) -> {
+
                     if (error != null || snapshots == null) {
                         return;
                     }
@@ -162,29 +286,42 @@ public class RewardsActivity extends AppCompatActivity {
                     tvNoVouchers.setVisibility(View.GONE);
 
                     for (DocumentSnapshot doc : snapshots.getDocuments()) {
+
                         String voucherId = doc.getId();
                         String voucherName = doc.getString("voucherName");
                         String status = doc.getString("status");
 
-                        if (voucherName == null) voucherName = "Eco Voucher";
-                        if (status == null) status = "Pending";
+                        if (voucherName == null) {
+                            voucherName = "Eco Voucher";
+                        }
+
+                        if (status == null) {
+                            status = "Pending";
+                        }
 
                         addVoucherCard(voucherId, voucherName, status);
                     }
                 });
     }
 
-    // BUILD EACH REDEEMED VOUCHER ROW DYNAMICALLY
-    private void addVoucherCard(String voucherId, String voucherName, String status) {
+    // BUILD REDEEMED VOUCHER CARD
+    private void addVoucherCard(
+            String voucherId,
+            String voucherName,
+            String status
+    ) {
+
         LinearLayout itemBox = new LinearLayout(this);
         itemBox.setOrientation(LinearLayout.VERTICAL);
         itemBox.setBackgroundColor(Color.parseColor("#EDF5E9"));
         itemBox.setPadding(36, 28, 36, 28);
 
-        LinearLayout.LayoutParams boxParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
+        LinearLayout.LayoutParams boxParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+
         boxParams.setMargins(0, 0, 0, 24);
         itemBox.setLayoutParams(boxParams);
 
@@ -193,6 +330,7 @@ public class RewardsActivity extends AppCompatActivity {
         tvTitle.setTextSize(15f);
         tvTitle.setTypeface(null, Typeface.BOLD);
         tvTitle.setTextColor(Color.parseColor("#28572D"));
+
         itemBox.addView(tvTitle);
 
         TextView tvStatus = new TextView(this);
@@ -200,6 +338,7 @@ public class RewardsActivity extends AppCompatActivity {
         tvStatus.setPadding(0, 8, 0, 16);
 
         boolean isUsed = "Used".equalsIgnoreCase(status);
+
         if (isUsed) {
             tvStatus.setText("Status: Used ✓");
             tvStatus.setTextColor(Color.parseColor("#666666"));
@@ -207,6 +346,7 @@ public class RewardsActivity extends AppCompatActivity {
             tvStatus.setText("Status: Pending (Ready to Claim)");
             tvStatus.setTextColor(Color.parseColor("#B36B22"));
         }
+
         itemBox.addView(tvStatus);
 
         Button btnClaim = new Button(this);
@@ -214,40 +354,62 @@ public class RewardsActivity extends AppCompatActivity {
         btnClaim.setTextColor(Color.WHITE);
 
         if (isUsed) {
+
             btnClaim.setText("Voucher Claimed");
             btnClaim.setEnabled(false);
+
             btnClaim.setBackgroundTintList(
-                    ColorStateList.valueOf(Color.parseColor("#A5B5A0"))
+                    ColorStateList.valueOf(
+                            Color.parseColor("#A5B5A0")
+                    )
             );
+
         } else {
+
             btnClaim.setText("Claim / Mark as Used");
             btnClaim.setEnabled(true);
+
             btnClaim.setBackgroundTintList(
-                    ColorStateList.valueOf(Color.parseColor("#456B47"))
+                    ColorStateList.valueOf(
+                            Color.parseColor("#456B47")
+                    )
             );
-            btnClaim.setOnClickListener(v -> confirmClaimVoucher(voucherId, voucherName));
+
+            btnClaim.setOnClickListener(v ->
+                    confirmClaimVoucher(voucherId, voucherName)
+            );
         }
 
         itemBox.addView(btnClaim);
         layoutMyVouchers.addView(itemBox);
     }
 
-    // CONFIRMATION BEFORE MARKING VOUCHER AS USED
-    private void confirmClaimVoucher(String voucherId, String voucherName) {
+    // CONFIRM CLAIM VOUCHER
+    private void confirmClaimVoucher(
+            String voucherId,
+            String voucherName
+    ) {
+
         new AlertDialog.Builder(this)
                 .setTitle("Claim Voucher")
                 .setMessage(
                         "Show this screen to the cashier at the counter.\n\n" +
-                                "Mark \"" + voucherName + "\" as Used? This cannot be undone."
+                                "Mark \"" + voucherName +
+                                "\" as Used? This cannot be undone."
                 )
-                .setPositiveButton("Mark as Used", (dialog, which) -> markVoucherAsUsed(voucherId))
+                .setPositiveButton(
+                        "Mark as Used",
+                        (dialog, which) -> markVoucherAsUsed(voucherId)
+                )
                 .setNegativeButton("Cancel", null)
                 .show();
     }
 
-    // UPDATE VOUCHER STATUS TO "Used" IN FIRESTORE
+    // MARK VOUCHER AS USED
     private void markVoucherAsUsed(String voucherId) {
-        db.collection("redemptions").document(voucherId)
+
+        db.collection("redemptions")
+                .document(voucherId)
                 .update("status", "Used")
                 .addOnSuccessListener(unused ->
                         Toast.makeText(
@@ -265,24 +427,52 @@ public class RewardsActivity extends AppCompatActivity {
                 );
     }
 
-    // SAVE ECO-SPRINT PARTICIPATION TO FIRESTORE
+    // JOIN ECO-SPRINT
     private void joinEcoSprint() {
+
+        // Check deadline again before joining
+        if (!isSprintAvailable()) {
+
+            btnJoinSprint.setEnabled(false);
+            btnJoinSprint.setText("Sprint Ended");
+
+            Toast.makeText(
+                    this,
+                    "Sorry, this Eco-Sprint has ended.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
         btnJoinSprint.setEnabled(false);
 
-        DocumentReference userRef = db.collection("users").document(userId);
+        DocumentReference userRef =
+                db.collection("users").document(userId);
 
         Map<String, Object> sprintData = new HashMap<>();
+
         sprintData.put("sprintJoined", true);
         sprintData.put("sprintProgress", 0);
 
         userRef.update(sprintData)
-                .addOnSuccessListener(unused -> Toast.makeText(
-                        this,
-                        "Joined Eco-Sprint! Scan recyclable items to progress.",
-                        Toast.LENGTH_SHORT
-                ).show())
+                .addOnSuccessListener(unused -> {
+
+                    currentSprintJoined = true;
+                    currentSprintProgress = 0;
+
+                    updateSprintUI(true, 0);
+
+                    Toast.makeText(
+                            this,
+                            "Joined Eco-Sprint! Scan recyclable items to progress.",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                })
                 .addOnFailureListener(e -> {
+
                     btnJoinSprint.setEnabled(true);
+
                     Toast.makeText(
                             this,
                             "Failed to join sprint: " + e.getMessage(),
@@ -291,7 +481,7 @@ public class RewardsActivity extends AppCompatActivity {
                 });
     }
 
-    // LOAD ECO POINTS, STREAK, AND ECO-SPRINT FROM FIRESTORE
+    // LOAD USER REWARDS
     private void loadUserRewards() {
 
         if (userListener != null) {
@@ -307,11 +497,13 @@ public class RewardsActivity extends AppCompatActivity {
                 (document, error) -> {
 
                     if (error != null) {
+
                         Toast.makeText(
                                 RewardsActivity.this,
                                 "Unable to sync rewards.",
                                 Toast.LENGTH_SHORT
                         ).show();
+
                         return;
                     }
 
@@ -321,55 +513,130 @@ public class RewardsActivity extends AppCompatActivity {
 
                     // ECO POINTS
                     Long points = document.getLong("ecoPoints");
-                    long currentPoints = points != null ? points : 0;
+
+                    long currentPoints = points != null
+                            ? points
+                            : 0;
+
                     tvRewardPoints.setText(currentPoints + " EP");
 
                     // STREAK
                     Long streakValue = document.getLong("streak");
+
                     int currentStreak = streakValue != null
                             ? Math.max(0, streakValue.intValue())
                             : 0;
+
                     updateStreakUI(currentStreak);
 
-                    // ECO-SPRINT PROGRESS
-                    Boolean sprintJoined = document.getBoolean("sprintJoined");
-                    Long sprintProgressVal = document.getLong("sprintProgress");
-                    int currentSprintProgress = sprintProgressVal != null
+                    // ECO-SPRINT
+                    Boolean sprintJoined =
+                            document.getBoolean("sprintJoined");
+
+                    Long sprintProgressVal =
+                            document.getLong("sprintProgress");
+
+                    currentSprintProgress = sprintProgressVal != null
                             ? Math.max(0, sprintProgressVal.intValue())
                             : 0;
 
-                    updateSprintUI(Boolean.TRUE.equals(sprintJoined), currentSprintProgress);
+                    currentSprintJoined =
+                            Boolean.TRUE.equals(sprintJoined);
+
+                    updateSprintUI(
+                            currentSprintJoined,
+                            currentSprintProgress
+                    );
                 }
         );
     }
 
-    // UPDATE ECO-SPRINT BAR, BUTTON, AND BADGE UI
+    // UPDATE ECO-SPRINT UI
     private void updateSprintUI(boolean joined, int progress) {
-        int clampedProgress = Math.min(SPRINT_GOAL, Math.max(0, progress));
-        progressSprint.setMax(SPRINT_GOAL);
 
-        if (!joined) {
+        int clampedProgress = Math.min(
+                SPRINT_GOAL,
+                Math.max(0, progress)
+        );
+
+        progressSprint.setMax(SPRINT_GOAL);
+        progressSprint.setProgress(clampedProgress);
+
+        // Wait until Firestore sprint details are loaded
+        if (!sprintDetailsLoaded) {
+
+            btnJoinSprint.setText("Loading Sprint...");
+            btnJoinSprint.setEnabled(false);
+
+            tvSprintProgress.setText(
+                    clampedProgress + " / 5 actions completed"
+            );
+
+            return;
+        }
+
+        // Sprint has ended or is unavailable
+        if (!isSprintAvailable()) {
+
+            tvSprintProgress.setText(
+                    clampedProgress + " / 5 actions completed"
+            );
+
+            btnJoinSprint.setText("Sprint Ended");
+            btnJoinSprint.setEnabled(false);
+
+            tvRewardBadges.setText(
+                    "🌱 Eco Beginner     ♻️ Recycling Hero\n" +
+                            "🏆 Sprint Champion (Locked)"
+            );
+
+        } else if (!joined) {
+
             progressSprint.setProgress(0);
-            tvSprintProgress.setText("0 / 5 actions completed (Tap Join to start)");
+
+            tvSprintProgress.setText(
+                    "0 / 5 actions completed (Tap Join to start)"
+            );
+
             btnJoinSprint.setText("Join Eco-Sprint");
             btnJoinSprint.setEnabled(true);
-            tvRewardBadges.setText("🌱 Eco Beginner     ♻️ Recycling Hero\n🏆 Sprint Champion (Locked)");
+
+            tvRewardBadges.setText(
+                    "🌱 Eco Beginner     ♻️ Recycling Hero\n" +
+                            "🏆 Sprint Champion (Locked)"
+            );
+
         } else if (clampedProgress < SPRINT_GOAL) {
-            progressSprint.setProgress(clampedProgress);
-            tvSprintProgress.setText(clampedProgress + " / 5 actions completed");
+
+            tvSprintProgress.setText(
+                    clampedProgress + " / 5 actions completed"
+            );
+
             btnJoinSprint.setText("Sprint Joined ✓ (In Progress)");
             btnJoinSprint.setEnabled(false);
-            tvRewardBadges.setText("🌱 Eco Beginner     ♻️ Recycling Hero\n🏆 Sprint Champion (Locked)");
+
+            tvRewardBadges.setText(
+                    "🌱 Eco Beginner     ♻️ Recycling Hero\n" +
+                            "🏆 Sprint Champion (Locked)"
+            );
+
         } else {
-            progressSprint.setProgress(SPRINT_GOAL);
-            tvSprintProgress.setText("5 / 5 actions completed — Completed! 🎉");
+
+            tvSprintProgress.setText(
+                    "5 / 5 actions completed — Completed! 🎉"
+            );
+
             btnJoinSprint.setText("Sprint Completed 🏆");
             btnJoinSprint.setEnabled(false);
-            tvRewardBadges.setText("🌱 Eco Beginner     ♻️ Recycling Hero\n🏆 Sprint Champion (Unlocked!)");
+
+            tvRewardBadges.setText(
+                    "🌱 Eco Beginner     ♻️ Recycling Hero\n" +
+                            "🏆 Sprint Champion (Unlocked!)"
+            );
         }
     }
 
-    // UPDATE STREAK UI ONLY
+    // UPDATE STREAK UI
     private void updateStreakUI(int streak) {
 
         int safeStreak = Math.max(0, streak);
@@ -406,9 +673,7 @@ public class RewardsActivity extends AppCompatActivity {
 
             if (i < safeStreak) {
 
-                day.setText(
-                        "✓\nDay " + (i + 1)
-                );
+                day.setText("✓\nDay " + (i + 1));
 
                 day.setBackgroundColor(
                         Color.parseColor("#87A679")
@@ -419,9 +684,7 @@ public class RewardsActivity extends AppCompatActivity {
 
             } else {
 
-                day.setText(
-                        "Day " + (i + 1)
-                );
+                day.setText("Day " + (i + 1));
 
                 day.setBackgroundColor(
                         Color.parseColor("#EDF5E9")
@@ -452,10 +715,7 @@ public class RewardsActivity extends AppCompatActivity {
                 .setPositiveButton(
                         "Redeem",
                         (dialog, which) ->
-                                redeemVoucher(
-                                        voucherName,
-                                        requiredPoints
-                                )
+                                redeemVoucher(voucherName, requiredPoints)
                 )
                 .setNegativeButton("Cancel", null)
                 .show();
@@ -467,7 +727,9 @@ public class RewardsActivity extends AppCompatActivity {
             int requiredPoints
     ) {
 
-        if (isRedeeming) return;
+        if (isRedeeming) {
+            return;
+        }
 
         isRedeeming = true;
 
@@ -555,8 +817,7 @@ public class RewardsActivity extends AppCompatActivity {
             isRedeeming = false;
             enableRedeemButtons();
 
-            if ("NOT_ENOUGH_POINTS".equals(
-                    error.getMessage())) {
+            if ("NOT_ENOUGH_POINTS".equals(error.getMessage())) {
 
                 new AlertDialog.Builder(this)
                         .setTitle("Insufficient Eco Points")
@@ -571,15 +832,14 @@ public class RewardsActivity extends AppCompatActivity {
 
                 Toast.makeText(
                         this,
-                        "Redemption failed: " +
-                                error.getMessage(),
+                        "Redemption failed: " + error.getMessage(),
                         Toast.LENGTH_LONG
                 ).show();
             }
         });
     }
 
-    // Enable redemption buttons
+    // ENABLE REDEMPTION BUTTONS
     private void enableRedeemButtons() {
 
         btnRedeemCafe.setEnabled(true);
@@ -591,12 +851,16 @@ public class RewardsActivity extends AppCompatActivity {
         super.onStart();
 
         if (userId != null) {
+
             if (userListener == null) {
                 loadUserRewards();
             }
+
             if (redemptionsListener == null) {
                 loadUserRedemptions();
             }
+
+            loadSprintDetails();
         }
     }
 
@@ -612,6 +876,13 @@ public class RewardsActivity extends AppCompatActivity {
             redemptionsListener.remove();
             redemptionsListener = null;
         }
+
+        if (sprintListener != null) {
+            sprintListener.remove();
+            sprintListener = null;
+        }
+
+        countdownHandler.removeCallbacksAndMessages(null);
 
         super.onStop();
     }

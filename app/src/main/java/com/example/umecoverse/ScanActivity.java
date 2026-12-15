@@ -1,3 +1,4 @@
+
 package com.example.umecoverse;
 
 import android.app.Dialog;
@@ -132,7 +133,7 @@ public class ScanActivity extends AppCompatActivity {
         btnScanVerify.setEnabled(false);
 
         try {
-            // FR2.2: reject blurry images before classifying
+            // FR2.2: Reject blurry images before classifying
             if (WasteClassifier.isBlurry(bitmap)) {
                 showErrorPopup("blurry");
                 return;
@@ -154,6 +155,7 @@ public class ScanActivity extends AppCompatActivity {
             ).show();
 
             finishScanning();
+
         } finally {
             bitmap.recycle();
         }
@@ -190,12 +192,15 @@ public class ScanActivity extends AppCompatActivity {
         }
     }
 
-    // Generate SHA-256 digital fingerprint of the selected image
+    // Generate SHA-256 digital fingerprint of selected image
     private String computeImageHash(Uri uri) {
+
         try (InputStream in = getContentResolver().openInputStream(uri)) {
+
             if (in == null) return null;
 
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
+
             byte[] buffer = new byte[8192];
             int bytesRead;
 
@@ -204,12 +209,19 @@ public class ScanActivity extends AppCompatActivity {
             }
 
             byte[] hashBytes = digest.digest();
+
             StringBuilder hexString = new StringBuilder();
+
             for (byte b : hashBytes) {
                 String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) hexString.append('0');
+
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+
                 hexString.append(hex);
             }
+
             return hexString.toString();
 
         } catch (Exception e) {
@@ -232,7 +244,7 @@ public class ScanActivity extends AppCompatActivity {
             return;
         }
 
-        // Only these materials are eligible for rewards
+        // Only recyclable materials are eligible for rewards
         if (!isRecyclableMaterial(material)) {
 
             Toast.makeText(
@@ -245,20 +257,22 @@ public class ScanActivity extends AppCompatActivity {
             return;
         }
 
-        // Compute unique image hash before saving to Firestore
+        // Compute unique image hash
         String imageHash = computeImageHash(selectedImageUri);
+
         if (imageHash == null) {
             Toast.makeText(
                     this,
                     "Could not verify image fingerprint.",
                     Toast.LENGTH_SHORT
             ).show();
+
             finishScanning();
             return;
         }
 
-        // Award points and update streak through Firestore transaction
-        rewardManager.awardSuccessfulScan(imageHash)
+        // FR3.1: Send both image hash and detected material
+        rewardManager.awardSuccessfulScan(imageHash, material)
                 .addOnSuccessListener(reward -> {
 
                     if (isFinishing() || isDestroyed()) {
@@ -281,15 +295,19 @@ public class ScanActivity extends AppCompatActivity {
                         return;
                     }
 
-                    // Show Duplicate Submission popup if hash already exists
-                    if (e.getMessage() != null && e.getMessage().contains("DUPLICATE_IMAGE")) {
+                    // Show duplicate submission popup
+                    if (e.getMessage() != null
+                            && e.getMessage().contains("DUPLICATE_IMAGE")) {
+
                         showErrorPopup("duplicate");
+
                     } else {
                         Toast.makeText(
                                 this,
                                 "Failed to save reward: " + e.getMessage(),
                                 Toast.LENGTH_LONG
                         ).show();
+
                         finishScanning();
                     }
                 });

@@ -3,14 +3,19 @@ package com.example.umecoverse;
 
 import android.os.Bundle;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import android.widget.ScrollView;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.SetOptions;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class KnowledgeActivity extends AppCompatActivity {
 
@@ -51,16 +56,24 @@ public class KnowledgeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_knowledge);
+
         tvQuizStatus = findViewById(R.id.tvQuizStatus);
         tvKnowledgeBadge = findViewById(R.id.tvKnowledgeBadge);
         tvChallengeAccess = findViewById(R.id.tvChallengeAccess);
 
+        // Load previously saved quiz status
+        loadQuizStatus();
+
         findViewById(R.id.btnStartQuiz).setOnClickListener(v -> {
+
             questionIndex = 0;
             score = 0;
+
             showQuestion();
         });
+
         findViewById(R.id.btnReadSolar).setOnClickListener(v -> {
+
             showArticle(
                     "Campus Solar Energy",
                     "Solar energy is a renewable energy source that " +
@@ -74,6 +87,7 @@ public class KnowledgeActivity extends AppCompatActivity {
         });
 
         findViewById(R.id.btnReadWaste).setOnClickListener(v -> {
+
             showArticle(
                     "Zero-Waste Campus",
                     "A zero-waste campus aims to reduce the amount of " +
@@ -87,6 +101,67 @@ public class KnowledgeActivity extends AppCompatActivity {
         });
     }
 
+    // Load quiz status from Firestore
+    private void loadQuizStatus() {
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+            return;
+        }
+
+        String uid = user.getUid();
+
+        FirebaseFirestore.getInstance()
+                .collection("users")
+                .document(uid)
+                .get()
+                .addOnSuccessListener(document -> {
+
+                    if (document.exists()) {
+
+                        Boolean passed = document.getBoolean("quizPassed");
+
+                        if (Boolean.TRUE.equals(passed)) {
+
+                            updateQuizCompletedUI();
+
+                        } else {
+
+                            tvQuizStatus.setText("Status: Not Completed");
+                            tvKnowledgeBadge.setText(
+                                    "Eco Knowledge Beginner (Locked)"
+                            );
+
+                            tvChallengeAccess.setText(
+                                    "🔒 Complete the quiz to unlock high-tier challenges"
+                            );
+                        }
+                    }
+                })
+                .addOnFailureListener(e -> {
+
+                    Toast.makeText(
+                            this,
+                            "Unable to load quiz status: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
+    }
+
+    private void updateQuizCompletedUI() {
+
+        tvQuizStatus.setText("Status: Completed");
+
+        tvKnowledgeBadge.setText(
+                "🌍 Eco Knowledge Beginner (Unlocked)"
+        );
+
+        tvChallengeAccess.setText(
+                "🔓 High-tier challenges: Quiz requirement met"
+        );
+    }
+
     private void showQuestion() {
 
         if (questionIndex >= questions.length) {
@@ -96,7 +171,6 @@ public class KnowledgeActivity extends AppCompatActivity {
 
         String[] options = answers[questionIndex];
 
-        // setItems renders invisibly on some themes, so use buttons instead
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Question " + (questionIndex + 1) + " of 3")
                 .setMessage(questions[questionIndex])
@@ -107,18 +181,27 @@ public class KnowledgeActivity extends AppCompatActivity {
                 .create();
 
         dialog.setOnShowListener(d -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                dialog.dismiss();
-                answerSelected(0);
-            });
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-                dialog.dismiss();
-                answerSelected(1);
-            });
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
-                dialog.dismiss();
-                answerSelected(2);
-            });
+
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                    .setOnClickListener(v -> {
+
+                        dialog.dismiss();
+                        answerSelected(0);
+                    });
+
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                    .setOnClickListener(v -> {
+
+                        dialog.dismiss();
+                        answerSelected(1);
+                    });
+
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                    .setOnClickListener(v -> {
+
+                        dialog.dismiss();
+                        answerSelected(2);
+                    });
         });
 
         dialog.show();
@@ -141,19 +224,15 @@ public class KnowledgeActivity extends AppCompatActivity {
         String message = "Your Score: " + score + "/3\n\n";
 
         if (passed) {
+
             message += "Congratulations! You passed the Eco Quiz.";
 
-            tvQuizStatus.setText("Status: Completed");
-            tvKnowledgeBadge.setText(
-                    "🌍 Eco Knowledge Beginner (Unlocked)"
-            );
-            tvChallengeAccess.setText(
-                    "🔓 High-tier challenges: Quiz requirement met"
-            );
+            updateQuizCompletedUI();
 
-            saveBadgeToFirestore();
+            saveQuizResult();
 
         } else {
+
             message += "Keep learning! Try again to unlock your badge.";
 
             tvQuizStatus.setText("Status: Try Again");
@@ -167,20 +246,66 @@ public class KnowledgeActivity extends AppCompatActivity {
                 })
                 .show();
     }
-    private void saveBadgeToFirestore() {
-        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+
+    // FR5.1: Save quiz completion and badge to Firestore
+    private void saveQuizResult() {
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (user == null) {
+
+            Toast.makeText(
+                    this,
+                    "Please login first!",
+                    Toast.LENGTH_LONG
+            ).show();
+
             return;
         }
 
-        String uid = FirebaseAuth.getInstance().getCurrentUser().getUid();
+        String uid = user.getUid();
+
+        Map<String, Object> updates = new HashMap<>();
+
+        updates.put("quizPassed", true);
+
+        updates.put(
+                "badges",
+                FieldValue.arrayUnion("Eco Knowledge Beginner")
+        );
 
         FirebaseFirestore.getInstance()
                 .collection("users")
                 .document(uid)
-                .update("badges", FieldValue.arrayUnion("Eco Knowledge Beginner"))
-                .addOnFailureListener(e ->
-                        tvKnowledgeBadge.setText(
-                                "🌍 Eco Knowledge Beginner (not saved: " + e.getMessage() + ")"));
+                .set(updates, SetOptions.merge())
+                .addOnSuccessListener(unused -> {
+
+                    tvQuizStatus.setText(
+                            "Status: Completed (Saved)"
+                    );
+
+                    Toast.makeText(
+                            this,
+                            "Quiz result saved successfully!",
+                            Toast.LENGTH_LONG
+                    ).show();
+                })
+                .addOnFailureListener(e -> {
+
+                    tvQuizStatus.setText(
+                            "Status: Completed (Save failed)"
+                    );
+
+                    tvKnowledgeBadge.setText(
+                            "Badge not saved: " + e.getMessage()
+                    );
+
+                    Toast.makeText(
+                            this,
+                            "Save failed: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
     }
 
     private void showArticle(String title, String content) {

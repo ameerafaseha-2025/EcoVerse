@@ -34,10 +34,15 @@ public class DailyChallengeActivity extends AppCompatActivity {
         setContentView(R.layout.activity_daily_challenge);
 
         tvChallengeName = findViewById(R.id.tvChallengeName);
+
         tvChallengeDescription =
                 findViewById(R.id.tvChallengeDescription);
-        tvChallengePoints = findViewById(R.id.tvChallengePoints);
-        tvChallengeDate = findViewById(R.id.tvChallengeDate);
+
+        tvChallengePoints =
+                findViewById(R.id.tvChallengePoints);
+
+        tvChallengeDate =
+                findViewById(R.id.tvChallengeDate);
 
         btnChoosePhoto = findViewById(R.id.btnChoosePhoto);
         btnSubmitChallenge = findViewById(R.id.btnSubmitChallenge);
@@ -47,18 +52,85 @@ public class DailyChallengeActivity extends AppCompatActivity {
         btnChoosePhoto.setEnabled(false);
         btnSubmitChallenge.setEnabled(false);
 
-        loadDailyChallenge();
+        // FR5.1: Check quiz completion before loading challenge
+        checkQuizAccess();
     }
 
-    private void loadDailyChallenge() {
+    // Check whether the user has passed the quiz
+    private void checkQuizAccess() {
 
         if (FirebaseAuth.getInstance().getCurrentUser() == null) {
-            Toast.makeText(this,
+
+            Toast.makeText(
+                    this,
                     "Please login first",
-                    Toast.LENGTH_SHORT).show();
+                    Toast.LENGTH_SHORT
+            ).show();
+
             finish();
             return;
         }
+
+        String uid = FirebaseAuth.getInstance()
+                .getCurrentUser()
+                .getUid();
+
+        db.collection("users")
+                .document(uid)
+                .get()
+                .addOnSuccessListener(document -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    if (!document.exists()) {
+
+                        showQuizRequired();
+                        return;
+                    }
+
+                    Boolean quizPassed =
+                            document.getBoolean("quizPassed");
+
+                    if (Boolean.TRUE.equals(quizPassed)) {
+
+                        loadDailyChallenge();
+
+                    } else {
+
+                        showQuizRequired();
+                    }
+                })
+                .addOnFailureListener(e -> {
+
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    Toast.makeText(
+                            this,
+                            "Unable to check quiz status: " +
+                                    e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+
+                    finish();
+                });
+    }
+
+    private void showQuizRequired() {
+
+        Toast.makeText(
+                this,
+                "Please pass the Eco Quiz before accessing Daily Challenges.",
+                Toast.LENGTH_LONG
+        ).show();
+
+        finish();
+    }
+
+    private void loadDailyChallenge() {
 
         // Malaysia time zone
         TimeZone malaysiaTime =
@@ -68,6 +140,7 @@ public class DailyChallengeActivity extends AppCompatActivity {
 
         SimpleDateFormat dateFormat =
                 new SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH);
+
         dateFormat.setTimeZone(malaysiaTime);
 
         String today = dateFormat.format(calendar.getTime());
@@ -77,7 +150,6 @@ public class DailyChallengeActivity extends AppCompatActivity {
                 calendar.getTimeInMillis(), 86400000L
         );
 
-        // Adjust for Malaysia local calendar day
         long localDayNumber = dayNumber +
                 malaysiaTime.getOffset(
                         calendar.getTimeInMillis()
@@ -102,25 +174,35 @@ public class DailyChallengeActivity extends AppCompatActivity {
                 .addOnSuccessListener(document -> {
 
                     if (!document.exists()) {
+
                         tvChallengeName.setText(
                                 "Challenge not found"
                         );
+
                         tvChallengeDescription.setText(
                                 "Please check your Firestore challenges."
                         );
+
                         return;
                     }
 
                     String status = document.getString("status");
 
                     if (!"approved".equals(status)) {
+
                         tvChallengeName.setText(
                                 "Challenge unavailable"
                         );
+
+                        tvChallengeDescription.setText(
+                                "This challenge is not approved yet."
+                        );
+
                         return;
                     }
 
                     String title = document.getString("title");
+
                     String description =
                             document.getString("description");
 
@@ -142,6 +224,7 @@ public class DailyChallengeActivity extends AppCompatActivity {
                     );
                 })
                 .addOnFailureListener(e -> {
+
                     tvChallengeName.setText(
                             "Unable to load challenge"
                     );
@@ -156,14 +239,5 @@ public class DailyChallengeActivity extends AppCompatActivity {
                             Toast.LENGTH_LONG
                     ).show();
                 });
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-
-        if (db != null) {
-            loadDailyChallenge();
-        }
     }
 }
