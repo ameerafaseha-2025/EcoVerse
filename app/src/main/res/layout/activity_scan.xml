@@ -1,10 +1,11 @@
-
+<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#BFEBAD">
 
+    <!-- HEADER -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -29,10 +30,12 @@
             android:layout_marginTop="5dp" />
     </LinearLayout>
 
+    <!-- SCROLLABLE CONTENT -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -40,6 +43,7 @@
             android:orientation="vertical"
             android:padding="16dp">
 
+            <!-- SCAN CARD -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -62,7 +66,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="180dp"
                     android:layout_marginTop="16dp"
-                    android:background="#EDF5E9"
+                    android:background="@drawable/sdg_tag_bg"
                     android:src="@android:drawable/ic_menu_camera"
                     android:scaleType="centerInside"
                     android:contentDescription="Selected image preview" />
@@ -87,6 +91,7 @@
                     android:backgroundTint="#87A679"
                     android:layout_marginTop="16dp" />
 
+                <!-- SUPPORTED MATERIALS -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -94,15 +99,16 @@
                     android:textColor="#28572D"
                     android:textStyle="bold"
                     android:textSize="15sp"
-                    android:layout_marginTop="20dp" />
+                    android:layout_marginTop="22dp" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Plastic • Paper • Aluminium • Glass"
-                    android:textColor="#666666"
+                    android:text="♻️ Plastic   •   📄 Paper   •   🥫 Aluminium   •   🍾 Glass"
+                    android:textColor="#456B47"
                     android:textSize="13sp"
-                    android:layout_marginTop="7dp" />
+                    android:layout_marginTop="9dp"
+                    android:lineSpacingExtra="5dp" />
 
                 <Button
                     android:id="@+id/btnScanVerify"
@@ -115,6 +121,7 @@
                     android:layout_marginTop="20dp" />
             </LinearLayout>
 
+            <!-- HOW IT WORKS -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -125,7 +132,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="How It Works"
+                    android:text="💡 How It Works"
                     android:textColor="#28572D"
                     android:textStyle="bold"
                     android:textSize="17sp" />
@@ -142,5 +149,8 @@
 
         </LinearLayout>
     </ScrollView>
+
+    <!-- BOTTOM NAVIGATION -->
     <include layout="@layout/bottom_navigation" />
+
 </LinearLayout>
