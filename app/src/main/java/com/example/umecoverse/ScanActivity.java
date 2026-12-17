@@ -1,4 +1,3 @@
-
 package com.example.umecoverse;
 
 import android.app.Dialog;
@@ -6,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -22,6 +22,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class ScanActivity extends AppCompatActivity {
 
@@ -37,7 +39,10 @@ public class ScanActivity extends AppCompatActivity {
     private WasteClassifier classifier;
     private Button btnScanVerify;
 
+    private final ExecutorService scanExecutor = Executors.newSingleThreadExecutor();
+
     private static final float MIN_CONFIDENCE = 0.70f;
+    private static final long MAX_LATENCY_MS = 2000L;
 
     private boolean isScanning = false;
 
@@ -101,7 +106,7 @@ public class ScanActivity extends AppCompatActivity {
         });
     }
 
-    // ---------- AI SCAN ----------
+    // ---------- AI SCAN (BACKGROUND THREAD - NFR1) ----------
 
     private void runScan() {
 
@@ -118,47 +123,80 @@ public class ScanActivity extends AppCompatActivity {
             return;
         }
 
-        Bitmap bitmap = loadBitmap(selectedImageUri);
-
-        if (bitmap == null) {
-            Toast.makeText(
-                    this,
-                    "Could not read the image",
-                    Toast.LENGTH_SHORT
-            ).show();
-            return;
-        }
+        final Uri imageUri = selectedImageUri;
 
         isScanning = true;
         btnScanVerify.setEnabled(false);
+        tvImageStatus.setText("Analyzing image...");
 
-        try {
-            // FR2.2: Reject blurry images before classifying
-            if (WasteClassifier.isBlurry(bitmap)) {
-                showErrorPopup("blurry");
+        scanExecutor.execute(() -> {
+            Bitmap bitmap = loadBitmap(imageUri);
+
+            if (bitmap == null) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(
+                            this,
+                            "Could not read the image",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                    tvImageStatus.setText("Photo selected");
+                    finishScanning();
+                });
                 return;
             }
 
-            WasteClassifier.Result result = classifier.classify(bitmap);
+            try {
+                // FR2.2: Reject blurry images before classifying
+                if (WasteClassifier.isBlurry(bitmap)) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        tvImageStatus.setText("Blurry photo detected");
+                        showErrorPopup("blurry");
+                    });
+                    return;
+                }
 
-            if (result.confidence < MIN_CONFIDENCE) {
-                showErrorPopup("confidence");
-            } else {
-                calculateScanPoints(result.label, result.confidence);
+                // NFR1: Measure TFLite inference latency off the main thread
+                long startTime = SystemClock.elapsedRealtime();
+                WasteClassifier.Result result = classifier.classify(bitmap);
+                long elapsedMs = SystemClock.elapsedRealtime() - startTime;
+
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+
+                    if (result.confidence < MIN_CONFIDENCE) {
+                        tvImageStatus.setText("Low confidence scan");
+                        showErrorPopup("confidence");
+                    } else {
+                        calculateScanPoints(result.label, result.confidence, elapsedMs);
+                    }
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(
+                            this,
+                            "Scan failed: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                    tvImageStatus.setText("Photo selected");
+                    finishScanning();
+                });
+
+            } finally {
+                bitmap.recycle();
             }
-
-        } catch (Exception e) {
-            Toast.makeText(
-                    this,
-                    "Scan failed: " + e.getMessage(),
-                    Toast.LENGTH_LONG
-            ).show();
-
-            finishScanning();
-
-        } finally {
-            bitmap.recycle();
-        }
+        });
     }
 
     private Bitmap loadBitmap(Uri uri) {
@@ -231,7 +269,7 @@ public class ScanActivity extends AppCompatActivity {
 
     // ---------- POINTS & FIRESTORE ----------
 
-    private void calculateScanPoints(String material, float confidence) {
+    private void calculateScanPoints(String material, float confidence, long elapsedMs) {
 
         if (auth.getCurrentUser() == null || rewardManager == null) {
             Toast.makeText(
@@ -253,6 +291,7 @@ public class ScanActivity extends AppCompatActivity {
                     Toast.LENGTH_LONG
             ).show();
 
+            tvImageStatus.setText("Not eligible for points");
             finishScanning();
             return;
         }
@@ -279,12 +318,15 @@ public class ScanActivity extends AppCompatActivity {
                         return;
                     }
 
+                    tvImageStatus.setText("Scan verified (" + elapsedMs + "ms)");
+
                     showSuccessPopup(
                             material,
                             confidence,
                             reward.streak,
                             reward.pointsEarned,
-                            reward.multiplierApplied
+                            reward.multiplierApplied,
+                            elapsedMs
                     );
 
                     finishScanning();
@@ -299,6 +341,7 @@ public class ScanActivity extends AppCompatActivity {
                     if (e.getMessage() != null
                             && e.getMessage().contains("DUPLICATE_IMAGE")) {
 
+                        tvImageStatus.setText("Duplicate photo blocked");
                         showErrorPopup("duplicate");
 
                     } else {
@@ -308,6 +351,7 @@ public class ScanActivity extends AppCompatActivity {
                                 Toast.LENGTH_LONG
                         ).show();
 
+                        tvImageStatus.setText("Photo selected");
                         finishScanning();
                     }
                 });
@@ -340,7 +384,8 @@ public class ScanActivity extends AppCompatActivity {
             float confidence,
             int currentStreak,
             int pointsEarned,
-            boolean multiplierActive) {
+            boolean multiplierActive,
+            long elapsedMs) {
 
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -366,9 +411,17 @@ public class ScanActivity extends AppCompatActivity {
 
         tvDetectedMaterial.setText(material);
 
-        tvConfidence.setText(
-                "Confidence: " + Math.round(confidence * 100) + "%"
-        );
+        String latencyNote = elapsedMs <= MAX_LATENCY_MS
+                ? "within 2.0s requirement"
+                : "exceeded 2.0s target";
+
+        tvConfidence.setText(String.format(
+                Locale.US,
+                "Confidence: %d%%\nClassified in %dms — %s",
+                Math.round(confidence * 100),
+                elapsedMs,
+                latencyNote
+        ));
 
         tvPointsEarned.setText("+" + pointsEarned + " EP");
 
@@ -489,10 +542,12 @@ public class ScanActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        super.onDestroy();
+        scanExecutor.shutdownNow();
 
         if (classifier != null) {
             classifier.close();
         }
+
+        super.onDestroy();
     }
 }

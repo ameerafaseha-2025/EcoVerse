@@ -1,4 +1,3 @@
-
 package com.example.umecoverse;
 
 import android.content.ActivityNotFoundException;
@@ -55,7 +54,7 @@ public class CollegeMapActivity extends AppCompatActivity {
         );
 
         Configuration.getInstance().setUserAgentValue(
-                "UMEcoverse/1.0 (Android student project)"
+                "EcoVerse-UM-StudentProject-1.0"
         );
 
         setContentView(R.layout.activity_college_map);
@@ -68,40 +67,42 @@ public class CollegeMapActivity extends AppCompatActivity {
     }
 
     private void setupMap() {
-
         String apiKey = BuildConfig.MAPTILER_API_KEY;
+        OnlineTileSourceBase tileSource;
 
-        if (apiKey == null || apiKey.trim().isEmpty()) {
-            Toast.makeText(this,
-                    "MapTiler API key is missing",
-                    Toast.LENGTH_LONG).show();
-            return;
+        if (apiKey != null && !apiKey.trim().isEmpty()) {
+            tileSource = new OnlineTileSourceBase(
+                    "MapTilerStreets",
+                    0, 19, 256, ".png",
+                    new String[]{"https://api.maptiler.com/maps/streets-v2/"},
+                    "© OpenStreetMap contributors © MapTiler",
+                    new TileSourcePolicy(2, TileSourcePolicy.FLAG_USER_AGENT_MEANINGFUL)
+            ) {
+                @Override
+                public String getTileURLString(long tileIndex) {
+                    int z = MapTileIndex.getZoom(tileIndex);
+                    int x = MapTileIndex.getX(tileIndex);
+                    int y = MapTileIndex.getY(tileIndex);
+                    return getBaseUrl() + z + "/" + x + "/" + y + ".png?key=" + apiKey;
+                }
+            };
+        } else {
+            tileSource = new OnlineTileSourceBase(
+                    "EsriWorldStreetMap",
+                    0, 19, 256, ".png",
+                    new String[]{"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/"},
+                    "Tiles © Esri",
+                    new TileSourcePolicy(2, TileSourcePolicy.FLAG_USER_AGENT_MEANINGFUL)
+            ) {
+                @Override
+                public String getTileURLString(long tileIndex) {
+                    int z = MapTileIndex.getZoom(tileIndex);
+                    int x = MapTileIndex.getX(tileIndex);
+                    int y = MapTileIndex.getY(tileIndex);
+                    return getBaseUrl() + z + "/" + y + "/" + x;
+                }
+            };
         }
-
-        OnlineTileSourceBase tileSource =
-                new OnlineTileSourceBase(
-                        "MapTilerStreets",
-                        0, 19, 256, ".png",
-                        new String[]{
-                                "https://api.maptiler.com/maps/streets-v2/"
-                        },
-                        "© OpenStreetMap contributors © MapTiler",
-                        new TileSourcePolicy(
-                                2,
-                                TileSourcePolicy.FLAG_USER_AGENT_MEANINGFUL
-                        )
-                ) {
-                    @Override
-                    public String getTileURLString(long tileIndex) {
-                        int z = MapTileIndex.getZoom(tileIndex);
-                        int x = MapTileIndex.getX(tileIndex);
-                        int y = MapTileIndex.getY(tileIndex);
-
-                        return getBaseUrl()
-                                + z + "/" + x + "/" + y
-                                + ".png?key=" + apiKey;
-                    }
-                };
 
         collegeMapView.setTileSource(tileSource);
         collegeMapView.setMultiTouchControls(true);
@@ -218,7 +219,7 @@ public class CollegeMapActivity extends AppCompatActivity {
             connection.setReadTimeout(12000);
             connection.setRequestProperty(
                     "User-Agent",
-                    "UMEcoverse/1.0 (student map prototype)"
+                    "EcoVerse-UM-StudentProject-1.0"
             );
 
             if (connection.getResponseCode() != 200) {
