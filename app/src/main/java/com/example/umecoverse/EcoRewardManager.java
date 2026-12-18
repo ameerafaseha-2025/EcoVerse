@@ -1,3 +1,4 @@
+
 package com.example.umecoverse;
 
 import com.google.firebase.firestore.DocumentReference;
@@ -25,7 +26,6 @@ public class EcoRewardManager {
     private static final String SPRINT_DOCUMENT_ID =
             "plastic_free_campus";
 
-    // FR3.1: Different points for different materials
     private static final Map<String, Integer> MATERIAL_POINTS;
 
     static {
@@ -81,18 +81,15 @@ public class EcoRewardManager {
         }
     }
 
-    // FR3.1 + FR3.3
     public Task<RewardResult> awardSuccessfulScan(
             String imageHash,
             String material
     ) {
 
-        // Normalize material name
         String normalizedMaterial = material == null
                 ? ""
                 : material.trim().toLowerCase(Locale.ROOT);
 
-        // Get base points
         Integer basePoints = MATERIAL_POINTS.get(normalizedMaterial);
 
         if (basePoints == null) {
@@ -189,7 +186,8 @@ public class EcoRewardManager {
             totalPoints += pointsEarned;
 
             // 7. Calculate carbon saved
-            Long carbonValue = document.getLong("carbonSaved");
+            Number carbonValue =
+                    (Number) document.get("carbonSaved");
 
             double carbonSaved = carbonValue != null
                     ? carbonValue.doubleValue() : 0.0;
