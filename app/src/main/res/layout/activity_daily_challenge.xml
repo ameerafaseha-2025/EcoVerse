@@ -60,6 +60,16 @@
                     android:textColor="#456B47"
                     android:textStyle="bold"
                     android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/tvChallengeLock"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🔒 Locked — pass the Eco Quiz in the Knowledge Hub to unlock daily challenges"
+                    android:textColor="#8B5E00"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    android:layout_marginTop="10dp" />
 
                 <TextView
                     android:id="@+id/tvChallengeName"

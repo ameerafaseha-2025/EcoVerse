@@ -2,6 +2,7 @@
 package com.example.umecoverse;
 
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -22,6 +23,7 @@ public class DailyChallengeActivity extends AppCompatActivity {
     private TextView tvChallengeDescription;
     private TextView tvChallengePoints;
     private TextView tvChallengeDate;
+    private TextView tvChallengeLock;
 
     private Button btnChoosePhoto;
     private Button btnSubmitChallenge;
@@ -43,6 +45,10 @@ public class DailyChallengeActivity extends AppCompatActivity {
 
         tvChallengeDate =
                 findViewById(R.id.tvChallengeDate);
+        tvChallengeLock = findViewById(R.id.tvChallengeLock);
+
+        // FR5.1: Show the lock visually until quizPassed is confirmed
+        tvChallengeLock.setVisibility(View.VISIBLE);
 
         btnChoosePhoto = findViewById(R.id.btnChoosePhoto);
         btnSubmitChallenge = findViewById(R.id.btnSubmitChallenge);
@@ -95,6 +101,8 @@ public class DailyChallengeActivity extends AppCompatActivity {
 
                     if (Boolean.TRUE.equals(quizPassed)) {
 
+                        // FR5.1: Quiz passed — remove the visual lock
+                        tvChallengeLock.setVisibility(View.GONE);
                         loadDailyChallenge();
 
                     } else {
