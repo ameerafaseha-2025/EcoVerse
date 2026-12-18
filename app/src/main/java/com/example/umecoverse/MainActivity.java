@@ -1,6 +1,7 @@
 
 package com.example.umecoverse;
 
+import android.util.Log;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
@@ -197,7 +198,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openHomePage() {
-
+        Log.d("NFR2_TEST", "OPEN HOME PAGE CALLED");
+        NFR2Test.testEcoPoints();
         Toast.makeText(
                 MainActivity.this,
                 "Login successful!",
