@@ -75,6 +75,8 @@ public class RewardsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_rewards);
+
+        BackButtonHelper.setup(this, findViewById(R.id.btnBack));
         BottomNavHelper.setup(this);
 
         auth = FirebaseAuth.getInstance();

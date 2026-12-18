@@ -61,6 +61,8 @@ public class KnowledgeActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_knowledge);
 
+        BackButtonHelper.setup(this, findViewById(R.id.btnBack));
+
         tvQuizStatus = findViewById(R.id.tvQuizStatus);
         tvKnowledgeBadge = findViewById(R.id.tvKnowledgeBadge);
         tvChallengeAccess = findViewById(R.id.tvChallengeAccess);

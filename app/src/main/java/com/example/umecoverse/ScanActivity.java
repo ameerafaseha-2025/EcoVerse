@@ -50,6 +50,8 @@ public class ScanActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_scan);
+
+        BackButtonHelper.setup(this, findViewById(R.id.btnBack));
         BottomNavHelper.setup(this);
 
         auth = FirebaseAuth.getInstance();

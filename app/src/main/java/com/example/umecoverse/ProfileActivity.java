@@ -1,6 +1,7 @@
 
 package com.example.umecoverse;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -74,6 +75,7 @@ public class ProfileActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_profile);
 
+        BackButtonHelper.setup(this, findViewById(R.id.btnBack));
         BottomNavHelper.setup(this);
 
         mAuth = FirebaseAuth.getInstance();
@@ -100,6 +102,9 @@ public class ProfileActivity extends AppCompatActivity {
 
         spinnerCollege = findViewById(R.id.spinnerCollege);
         btnSaveCollege = findViewById(R.id.btnSaveCollege);
+
+        Button btnLogout = findViewById(R.id.btnLogout);
+        btnLogout.setOnClickListener(v -> confirmLogout());
 
         setupCollegeSpinner();
 
@@ -488,6 +493,32 @@ public class ProfileActivity extends AppCompatActivity {
         }
 
         return defaultValue;
+    }
+
+    private void confirmLogout() {
+
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Log Out")
+                .setMessage("Are you sure you want to log out?")
+                .setPositiveButton("Log Out", (dialog, which) -> {
+
+                    if (profileListener != null) {
+                        profileListener.remove();
+                        profileListener = null;
+                    }
+
+                    mAuth.signOut();
+
+                    Intent intent =
+                            new Intent(this, MainActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                            | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                })
+                .setNegativeButton("Cancel",
+                        (dialog, which) -> dialog.dismiss())
+                .show();
     }
 
     @Override

@@ -31,6 +31,8 @@ public class CollegeBattleActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_college_battle);
 
+        BackButtonHelper.setup(this, findViewById(R.id.btnBack));
+
         db = FirebaseFirestore.getInstance();
 
         View.OnClickListener openMap = v -> startActivity(

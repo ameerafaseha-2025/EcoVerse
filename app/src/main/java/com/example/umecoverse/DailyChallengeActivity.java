@@ -35,6 +35,8 @@ public class DailyChallengeActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_daily_challenge);
 
+        BackButtonHelper.setup(this, findViewById(R.id.btnBack));
+
         tvChallengeName = findViewById(R.id.tvChallengeName);
 
         tvChallengeDescription =

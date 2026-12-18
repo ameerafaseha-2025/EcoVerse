@@ -21,26 +21,44 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
+                android:orientation="horizontal"
                 android:background="#87A679"
-                android:padding="22dp">
+                android:padding="22dp"
+                android:gravity="center_vertical">
 
                 <TextView
-                    android:layout_width="match_parent"
+                    android:id="@+id/btnBack"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="My Eco Profile"
-                    android:textSize="24sp"
+                    android:text="←"
+                    android:textSize="26sp"
                     android:textStyle="bold"
-                    android:textColor="#FFFFFF" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Track your green journey at UM"
-                    android:textSize="13sp"
                     android:textColor="#FFFFFF"
-                    android:layout_marginTop="6dp" />
+                    android:paddingEnd="14dp"
+                    android:contentDescription="Go back" />
 
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="My Eco Profile"
+                        android:textSize="24sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFF" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Track your green journey at UM"
+                        android:textSize="13sp"
+                        android:textColor="#FFFFFF"
+                        android:layout_marginTop="6dp" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- CONTENT -->
@@ -312,6 +330,16 @@
                         android:textColor="#777777"
                         android:textSize="13sp"
                         android:layout_marginTop="12dp" />
+
+                    <Button
+                        android:id="@+id/btnLogout"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:layout_marginTop="20dp"
+                        android:text="Log Out"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:backgroundTint="#B3543E" />
 
                 </LinearLayout>
 
