@@ -27,42 +27,80 @@ service cloud.firestore {
                     && request.resource.data.streak == 0
                     && request.resource.data.carbonSaved == 0;
 
-      // Update profile, rewards, duplicate hashes, Eco-Sprint progress, badges, and carbon saved
+      // NFR2: ecoPoints and streak can only move through the scan or
+      // redemption write shapes — never as a standalone self-increase.
       allow update: if request.auth != null
                     && request.auth.uid == userId
                     && request.resource.data.diff(resource.data)
                        .affectedKeys().hasOnly([
                          'name',
                          'college',
-                         'ecoPoints',
-                         'streak',
                          'lastScanDate',
                          'scannedHashes',
                          'sprintJoined',
                          'sprintProgress',
                          'badges',
-                         'carbonSaved'
+                         'carbonSaved',
+                         'quizPassed',
+                         'ecoPoints',
+                         'streak'
                        ])
+                    // ecoPoints: either a scan-shaped write (accompanied by
+                    // new scan evidence, increase capped at the highest
+                    // possible single-scan earn: Glass 15 x 1.5 = 22) or a
+                    // redemption-shaped write (standalone, decrease only)
                     && (
                       !request.resource.data.diff(resource.data)
                         .affectedKeys().hasAny(['ecoPoints'])
                       || (
-                        request.resource.data.ecoPoints is int
-                        && request.resource.data.ecoPoints >= 0
+                        (
+                          request.resource.data.diff(resource.data)
+                            .affectedKeys().hasAny(['lastScanDate', 'scannedHashes'])
+                          && request.resource.data.ecoPoints is int
+                          && request.resource.data.ecoPoints >= 0
+                          && request.resource.data.ecoPoints
+                             - resource.data.ecoPoints <= 25
+                        )
+                        || (
+                          request.resource.data.diff(resource.data)
+                            .affectedKeys().hasOnly(['ecoPoints'])
+                          && request.resource.data.ecoPoints is int
+                          && request.resource.data.ecoPoints >= 0
+                          && request.resource.data.ecoPoints
+                             < resource.data.ecoPoints
+                        )
                       )
                     )
+                    // streak may only change alongside scan evidence,
+                    // by at most one day per write
                     && (
                       !request.resource.data.diff(resource.data)
                         .affectedKeys().hasAny(['streak'])
                       || (
-                        request.resource.data.streak is int
+                        request.resource.data.diff(resource.data)
+                          .affectedKeys().hasAny(['lastScanDate', 'scannedHashes'])
+                        && request.resource.data.streak is int
                         && request.resource.data.streak >= 0
+                        && request.resource.data.streak
+                           <= resource.data.streak + 1
                       )
+                    )
+                    && (
+                      !request.resource.data.diff(resource.data)
+                        .affectedKeys().hasAny(['badges'])
+                      || request.resource.data.badges is list
                     )
                     && (
                       !request.resource.data.diff(resource.data)
                         .affectedKeys().hasAny(['lastScanDate'])
                       || request.resource.data.lastScanDate is string
+                    )
+                    // FR5.1: quizPassed is writable only in the passing
+                    // direction — it can never be reset to false
+                    && (
+                      !request.resource.data.diff(resource.data)
+                        .affectedKeys().hasAny(['quizPassed'])
+                      || request.resource.data.quizPassed == true
                     );
 
       allow delete: if false;
@@ -119,6 +157,10 @@ service cloud.firestore {
 
       allow read: if request.auth != null;
 
+      // NFR2: leaderboard ecoPoints is locked — it must mirror the
+      // ecoPoints on the writer's own users doc after the transaction
+      // (getAfter sees the post-write state, so scan/redemption
+      // transactions that update both docs in one batch still pass)
       allow create, update: if request.auth != null
                             && request.auth.uid == userId
                             && request.resource.data.keys().hasOnly([
@@ -131,6 +173,8 @@ service cloud.firestore {
                             && request.resource.data.college is string
                             && request.resource.data.ecoPoints is int
                             && request.resource.data.ecoPoints >= 0
+                            && request.resource.data.ecoPoints
+                               == getAfter(/databases/$(database)/documents/users/$(userId)).data.ecoPoints
                             && (
                               !('carbonSaved' in request.resource.data)
                               || request.resource.data.carbonSaved is number
@@ -157,6 +201,43 @@ service cloud.firestore {
       allow read: if request.auth != null
                   && resource.data.userId == request.auth.uid;
       allow create, update, delete: if false;
+    }
+
+    // MODULE 3: ECO-SPRINT (read-only for clients; sprint setup is
+    // managed via the Firebase console). The scan transaction reads
+    // this document to check deadline/active status.
+    match /sprints/{sprintId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // FR4.2: PENDING USER-CREATED CHALLENGES (ambassador submissions)
+    // Authenticated users can read pending submissions; only the
+    // ambassador who created one may write it. Promotion to
+    // /challenges (approved) happens via console/admin only.
+    match /challenges_pending/{challengeId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly([
+                      'title',
+                      'description',
+                      'target',
+                      'deadline',
+                      'status',
+                      'createdBy',
+                      'createdAt'
+                    ])
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.title.size() <= 100
+                    && request.resource.data.description is string
+                    && request.resource.data.description.size() <= 500
+                    && request.resource.data.target is int
+                    && request.resource.data.target > 0
+                    && request.resource.data.status == 'pending';
+      allow update, delete: if request.auth != null
+                            && resource.data.createdBy == request.auth.uid;
     }
 
     // DENY EVERYTHING ELSE
