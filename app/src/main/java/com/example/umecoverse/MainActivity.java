@@ -198,8 +198,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openHomePage() {
-        Log.d("NFR2_TEST", "OPEN HOME PAGE CALLED");
-        NFR2Test.testEcoPoints();
+        // Log.d("NFR2_TEST", "OPEN HOME PAGE CALLED");
+        // NFR2Test.testEcoPoints();
         Toast.makeText(
                 MainActivity.this,
                 "Login successful!",
