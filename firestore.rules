@@ -204,7 +204,8 @@ service cloud.firestore {
     match /challenge_submissions/{submissionId} {
       allow read: if request.auth != null
                   && (submissionId.split('_')[0] == request.auth.uid
-                      || resource.data.userId == request.auth.uid);
+                      || (resource != null
+                          && resource.data.userId == request.auth.uid));
       allow create: if request.auth != null
                     && submissionId.split('_')[0] == request.auth.uid
                     && request.resource.data.userId == request.auth.uid;
