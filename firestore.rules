@@ -201,8 +201,12 @@ service cloud.firestore {
     // deterministic doc id uid_date). Fields are validated to match
     // what the app writes; no reads of other users' submissions.
     match /challenge_submissions/{submissionId} {
+      // The deterministic id is uid_date, so a user may always read
+      // their own slot — including before it exists (the duplicate
+      // check in the reward transaction reads it pre-create).
       allow read: if request.auth != null
-                  && resource.data.userId == request.auth.uid;
+                  && (submissionId.split('_')[0] == request.auth.uid
+                      || resource.data.userId == request.auth.uid);
       allow create: if request.auth != null
                     && submissionId == request.auth.uid + '_' + request.resource.data.date
                     && request.resource.data.keys().hasOnly([
