@@ -81,6 +81,119 @@ public class EcoRewardManager {
         }
     }
 
+    public static class ChallengeResult {
+
+        public final int pointsEarned;
+        public final int totalPoints;
+
+        public ChallengeResult(int pointsEarned, int totalPoints) {
+            this.pointsEarned = pointsEarned;
+            this.totalPoints = totalPoints;
+        }
+    }
+
+    // FR3.1 / FR5.1: Award the daily challenge points once per user
+    // per day. The submission document is written inside the same
+    // transaction so a duplicate submit can never double-credit.
+    public Task<ChallengeResult> awardDailyChallenge(
+            String challengeId,
+            String submissionId,
+            int challengePoints,
+            String imageHash
+    ) {
+
+        LocalDate today = LocalDate.now(ZoneId.of(TIME_ZONE));
+        String todayString = today.toString();
+
+        DocumentReference submissionRef =
+                db.collection("challenge_submissions")
+                        .document(submissionId);
+
+        return db.runTransaction(transaction -> {
+
+            DocumentSnapshot userDocument = transaction.get(userRef);
+
+            if (!userDocument.exists()) {
+                throw new IllegalStateException(
+                        "User profile not found."
+                );
+            }
+
+            // Duplicate check: the submission doc is created in this
+            // transaction, so its existence means already claimed.
+            if (transaction.get(submissionRef).exists()) {
+                throw new IllegalStateException(
+                        "ALREADY_COMPLETED_TODAY"
+                );
+            }
+
+            Long pointsValue = userDocument.getLong("ecoPoints");
+            Long streakValue = userDocument.getLong("streak");
+
+            int totalPoints = pointsValue != null
+                    ? pointsValue.intValue() : 0;
+
+            // Challenge completion counts toward the daily streak too
+            int currentStreak = streakValue != null
+                    ? streakValue.intValue() : 0;
+
+            String lastScanDate =
+                    userDocument.getString("lastScanDate");
+
+            if (lastScanDate == null || !lastScanDate.equals(todayString)) {
+                currentStreak++;
+            }
+
+            int pointsEarned = challengePoints;
+            totalPoints += pointsEarned;
+
+            // 1. Write the submission proof record
+            Map<String, Object> submission = new HashMap<>();
+            submission.put("userId", userRef.getId());
+            submission.put("challengeId", challengeId);
+            submission.put("imageHash", imageHash);
+            submission.put("date", todayString);
+            submission.put("points", pointsEarned);
+            submission.put("submittedAt", new Date());
+
+            transaction.set(submissionRef, submission);
+
+            // 2. Update user profile
+            Map<String, Object> userUpdates = new HashMap<>();
+            userUpdates.put("ecoPoints", totalPoints);
+            userUpdates.put("streak", currentStreak);
+            userUpdates.put("lastScanDate", todayString);
+
+            transaction.update(userRef, userUpdates);
+
+            // 3. Mirror to leaderboard (NFR2: same as scan path)
+            String name = userDocument.getString("name");
+            String college = userDocument.getString("college");
+
+            if (name == null || name.trim().isEmpty()) {
+                name = "Eco Warrior";
+            }
+
+            if (college == null || college.trim().isEmpty()) {
+                college = "Not specified";
+            }
+
+            Number carbonValue =
+                    (Number) userDocument.get("carbonSaved");
+
+            Map<String, Object> leaderboardData = new HashMap<>();
+            leaderboardData.put("name", name);
+            leaderboardData.put("college", college);
+            leaderboardData.put("ecoPoints", totalPoints);
+            leaderboardData.put("carbonSaved",
+                    carbonValue != null ? carbonValue.doubleValue() : 0.0);
+
+            transaction.set(leaderboardRef, leaderboardData);
+
+            return new ChallengeResult(pointsEarned, totalPoints);
+        });
+    }
+
     public Task<RewardResult> awardSuccessfulScan(
             String imageHash,
             String material

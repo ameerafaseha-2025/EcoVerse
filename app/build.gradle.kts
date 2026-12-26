@@ -33,8 +33,17 @@ android {
 
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("ecoverse-release.jks")
+            storePassword = "ecoverse2026"
+            keyAlias = "ecoverse"
+            keyPassword = "ecoverse2026"
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

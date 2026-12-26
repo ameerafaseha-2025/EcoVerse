@@ -197,10 +197,27 @@ service cloud.firestore {
     }
 
     // USER DAILY CHALLENGE SUBMISSIONS
+    // Created only by the reward transaction (one per user per day,
+    // deterministic doc id uid_date). Fields are validated to match
+    // what the app writes; no reads of other users' submissions.
     match /challenge_submissions/{submissionId} {
       allow read: if request.auth != null
                   && resource.data.userId == request.auth.uid;
-      allow create, update, delete: if false;
+      allow create: if request.auth != null
+                    && submissionId == request.auth.uid + '_' + request.resource.data.date
+                    && request.resource.data.keys().hasOnly([
+                      'userId', 'challengeId', 'imageHash',
+                      'date', 'points', 'submittedAt'
+                    ])
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.challengeId is string
+                    && request.resource.data.imageHash is string
+                    && request.resource.data.date is string
+                    && request.resource.data.points is number
+                    && request.resource.data.points > 0
+                    && request.resource.data.points <= 100
+                    && request.resource.data.submittedAt is timestamp;
+      allow update, delete: if false;
     }
 
     // MODULE 3: ECO-SPRINT (read-only for clients; sprint setup is

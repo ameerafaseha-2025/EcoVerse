@@ -1,12 +1,16 @@
 
 package com.example.umecoverse;
 
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.auth.FirebaseAuth;
@@ -25,10 +29,18 @@ public class DailyChallengeActivity extends AppCompatActivity {
     private TextView tvChallengeDate;
     private TextView tvChallengeLock;
 
+    private ImageView ivChallengePhoto;
     private Button btnChoosePhoto;
     private Button btnSubmitChallenge;
 
     private FirebaseFirestore db;
+
+    private ActivityResultLauncher<String> imagePicker;
+
+    private Uri selectedImageUri;
+    private String challengeId;
+    private int challengePoints = 10;
+    private boolean submitting = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,8 +61,7 @@ public class DailyChallengeActivity extends AppCompatActivity {
                 findViewById(R.id.tvChallengeDate);
         tvChallengeLock = findViewById(R.id.tvChallengeLock);
 
-        // FR5.1: Show the lock visually until quizPassed is confirmed
-        tvChallengeLock.setVisibility(View.VISIBLE);
+        ivChallengePhoto = findViewById(R.id.ivChallengePhoto);
 
         btnChoosePhoto = findViewById(R.id.btnChoosePhoto);
         btnSubmitChallenge = findViewById(R.id.btnSubmitChallenge);
@@ -62,6 +73,23 @@ public class DailyChallengeActivity extends AppCompatActivity {
 
         // FR5.1: Check quiz completion before loading challenge
         checkQuizAccess();
+
+        // Photo proof picker for the challenge submission
+        imagePicker = registerForActivityResult(
+                new ActivityResultContracts.GetContent(),
+                uri -> {
+                    if (uri != null) {
+                        selectedImageUri = uri;
+                        ivChallengePhoto.setImageURI(uri);
+                    }
+                }
+        );
+
+        btnChoosePhoto.setOnClickListener(v ->
+                imagePicker.launch("image/*")
+        );
+
+        btnSubmitChallenge.setOnClickListener(v -> submitChallenge());
     }
 
     // Check whether the user has passed the quiz
@@ -106,6 +134,9 @@ public class DailyChallengeActivity extends AppCompatActivity {
                         // FR5.1: Quiz passed — remove the visual lock
                         tvChallengeLock.setVisibility(View.GONE);
                         loadDailyChallenge();
+
+                        btnChoosePhoto.setEnabled(true);
+                        btnSubmitChallenge.setEnabled(true);
 
                     } else {
 
@@ -168,7 +199,7 @@ public class DailyChallengeActivity extends AppCompatActivity {
         int challengeNumber =
                 (int) Math.floorMod(localDayNumber, 20) + 1;
 
-        String challengeId = String.format(
+        String challengeDocId = String.format(
                 Locale.US,
                 "challenge_%02d",
                 challengeNumber
@@ -179,7 +210,7 @@ public class DailyChallengeActivity extends AppCompatActivity {
         );
 
         db.collection("challenges")
-                .document(challengeId)
+                .document(challengeDocId)
                 .get()
                 .addOnSuccessListener(document -> {
 
@@ -232,6 +263,18 @@ public class DailyChallengeActivity extends AppCompatActivity {
                             "+" + (points != null ? points : 10)
                                     + " Eco Points"
                     );
+
+                    final String loadedChallengeId = document.getId();
+
+                    challengeId = loadedChallengeId;
+
+                    if (points != null && points > 0) {
+                        challengePoints = points.intValue();
+                    }
+
+                    // Already completed today? Mark it so the user
+                    // cannot submit twice.
+                    checkAlreadyCompleted(today(), loadedChallengeId);
                 })
                 .addOnFailureListener(e -> {
 
@@ -249,5 +292,179 @@ public class DailyChallengeActivity extends AppCompatActivity {
                             Toast.LENGTH_LONG
                     ).show();
                 });
+    }
+
+    private String today() {
+
+        TimeZone malaysiaTime =
+                TimeZone.getTimeZone("Asia/Kuala_Lumpur");
+
+        SimpleDateFormat dateFormat =
+                new SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH);
+
+        dateFormat.setTimeZone(malaysiaTime);
+
+        return dateFormat.format(
+                Calendar.getInstance(malaysiaTime).getTime()
+        );
+    }
+
+    // Same deterministic submission id as the reward transaction:
+    // uid + date, so one completion per user per day.
+    private String submissionId() {
+
+        String uid = FirebaseAuth.getInstance()
+                .getCurrentUser()
+                .getUid();
+
+        return uid + "_" + today();
+    }
+
+    private void checkAlreadyCompleted(String today,
+                                       String loadedChallengeId) {
+
+        String uid = FirebaseAuth.getInstance()
+                .getCurrentUser()
+                .getUid();
+
+        db.collection("challenge_submissions")
+                .document(uid + "_" + today)
+                .get()
+                .addOnSuccessListener(document -> {
+
+                    if (!isFinishing() && !isDestroyed()
+                            && document.exists()
+                            && loadedChallengeId.equals(
+                                    document.getString("challengeId"))) {
+
+                        btnSubmitChallenge.setEnabled(false);
+                        btnSubmitChallenge.setText(
+                                "✅ Completed Today"
+                        );
+                    }
+                });
+    }
+
+    private void submitChallenge() {
+
+        if (submitting) {
+            return;
+        }
+
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+
+            Toast.makeText(
+                    this,
+                    "Please login first",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
+        if (challengeId == null) {
+
+            Toast.makeText(
+                    this,
+                    "Challenge not loaded yet. Please wait.",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
+        if (selectedImageUri == null) {
+
+            Toast.makeText(
+                    this,
+                    "Please attach a photo as proof first.",
+                    Toast.LENGTH_LONG
+            ).show();
+
+            return;
+        }
+
+        submitting = true;
+        btnSubmitChallenge.setEnabled(false);
+        btnSubmitChallenge.setText("Submitting...");
+
+        String imageHash =
+                ImageHashUtil.computeHash(this, selectedImageUri);
+
+        if (imageHash == null) {
+
+            submitting = false;
+            btnSubmitChallenge.setEnabled(true);
+            btnSubmitChallenge.setText("Submit Challenge");
+
+            Toast.makeText(
+                    this,
+                    "Could not read the photo. Please choose it again.",
+                    Toast.LENGTH_LONG
+            ).show();
+
+            return;
+        }
+
+        EcoRewardManager rewardManager = new EcoRewardManager(
+                FirebaseAuth.getInstance().getCurrentUser().getUid()
+        );
+
+        rewardManager.awardDailyChallenge(
+                challengeId,
+                submissionId(),
+                challengePoints,
+                imageHash
+        )
+        .addOnSuccessListener(result -> {
+
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
+            submitting = false;
+            btnSubmitChallenge.setText("✅ Completed Today");
+
+            Toast.makeText(
+                    this,
+                    "🎉 Challenge complete! +"
+                            + result.pointsEarned
+                            + " Eco Points (Total: "
+                            + result.totalPoints + ")",
+                    Toast.LENGTH_LONG
+            ).show();
+        })
+        .addOnFailureListener(e -> {
+
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
+            submitting = false;
+            btnSubmitChallenge.setEnabled(true);
+            btnSubmitChallenge.setText("Submit Challenge");
+
+            if (e.getMessage() != null
+                    && e.getMessage().contains(
+                            "ALREADY_COMPLETED_TODAY")) {
+
+                btnSubmitChallenge.setEnabled(false);
+                btnSubmitChallenge.setText("✅ Completed Today");
+
+                Toast.makeText(
+                        this,
+                        "You already completed today's challenge.",
+                        Toast.LENGTH_LONG
+                ).show();
+
+            } else {
+
+                Toast.makeText(
+                        this,
+                        "Submission failed: " + e.getMessage(),
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
     }
 }
