@@ -139,7 +139,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Explore College Map"
+                            android:text="Explore Campus Recycling Map"
                             android:textColor="#28572D"
                             android:textStyle="bold"
                             android:textSize="18sp" />
@@ -147,7 +147,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Discover all 13 UM residential colleges and get directions."
+                            android:text="Discover recycling points around UM campus and find locations to recycle your waste."
                             android:textColor="#666666"
                             android:textSize="12sp"
                             android:layout_marginTop="5dp" />
@@ -158,7 +158,7 @@
                     android:id="@+id/btnViewCollegeMap"
                     android:layout_width="match_parent"
                     android:layout_height="50dp"
-                    android:text="View Interactive Map"
+                    android:text="View Recycling Map"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF"
                     android:backgroundTint="#87A679"
