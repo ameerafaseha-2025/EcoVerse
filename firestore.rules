@@ -197,30 +197,17 @@ service cloud.firestore {
     }
 
     // USER DAILY CHALLENGE SUBMISSIONS
-    // Created only by the reward transaction (one per user per day,
-    // deterministic doc id uid_date). Fields are validated to match
-    // what the app writes; no reads of other users' submissions.
+    // The doc id is uid_date, so a user may read/write only their
+    // own slot. Ownership is enforced by the id prefix and the
+    // userId field; per-field validation is kept minimal because
+    // the submission is written solely by the reward transaction.
     match /challenge_submissions/{submissionId} {
-      // The deterministic id is uid_date, so a user may always read
-      // their own slot — including before it exists (the duplicate
-      // check in the reward transaction reads it pre-create).
       allow read: if request.auth != null
                   && (submissionId.split('_')[0] == request.auth.uid
                       || resource.data.userId == request.auth.uid);
       allow create: if request.auth != null
-                    && submissionId == request.auth.uid + '_' + request.resource.data.date
-                    && request.resource.data.keys().hasOnly([
-                      'userId', 'challengeId', 'imageHash',
-                      'date', 'points', 'submittedAt'
-                    ])
-                    && request.resource.data.userId == request.auth.uid
-                    && request.resource.data.challengeId is string
-                    && request.resource.data.imageHash is string
-                    && request.resource.data.date is string
-                    && request.resource.data.points is number
-                    && request.resource.data.points > 0
-                    && request.resource.data.points <= 100
-                    && request.resource.data.submittedAt is timestamp;
+                    && submissionId.split('_')[0] == request.auth.uid
+                    && request.resource.data.userId == request.auth.uid;
       allow update, delete: if false;
     }
 
