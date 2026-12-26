@@ -144,6 +144,8 @@ public class DailyChallengeActivity extends AppCompatActivity {
                     }
                 })
                 .addOnFailureListener(e -> {
+                    android.util.Log.e("DAILY_CHALLENGE_ERROR",
+                            "Submission failed", e);
 
                     if (isFinishing() || isDestroyed()) {
                         return;
